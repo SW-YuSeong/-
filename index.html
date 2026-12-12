@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>무명트라넷 - 일일 판매 한도 관리</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -271,17 +270,15 @@
     </div>
 
     <script>
-        const SUPABASE_URL = 'https://jllzpzkxdnfibofjqtgy.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_HW_u5Ob5tWOJ0lAh_gZFMg_WkV0jqD-';
-        let supabaseClient = null;
-        let currentUserCode = '';
+        const BASE_URL = 'https://jllzpzkxdnfibofjqtgy.supabase.co/rest/v1';
+        const API_KEY = 'sb_publishable_HW_u5Ob5tWOJ0lAh_gZFMg_WkV0jqD-';
+        const HEADERS = {
+            'apikey': API_KEY,
+            'Authorization': 'Bearer ' + API_KEY,
+            'Content-Type': 'application/json'
+        };
 
-        function getClient() {
-            if (!supabaseClient && window.supabase) {
-                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            }
-            return supabaseClient;
-        }
+        let currentUserCode = '';
 
         function escapeHTML(str) {
             return String(str).replace(/[&<>'"]/g, tag => ({
@@ -323,32 +320,34 @@
         }
 
         async function checkUserLimit() {
-            const client = getClient();
-            if (!client) return alert('라이브러리 로딩 중입니다. 잠시 후 다시 눌러주세요.');
-
             const userCode = document.getElementById('user-code-input').value.trim();
             if (!userCode) return alert('유저 고유번호를 입력해주세요.');
             currentUserCode = userCode;
 
             const today = getTodayStr();
-            const { data: products, error: prodErr } = await client.from('products').select('*').order('id');
-            if (prodErr) return alert('조회 에러: ' + prodErr.message);
+            try {
+                const prodRes = await fetch(`${BASE_URL}/products?select=*&order=id.asc`, { headers: HEADERS });
+                if (!prodRes.ok) throw new Error(await prodRes.text());
+                const products = await prodRes.json();
 
-            const { data: logs } = await client
-                .from('sales_log')
-                .select('*')
-                .eq('user_code', userCode)
-                .eq('sale_date', today)
-                .order('id', { ascending: false });
+                const logRes = await fetch(
+                    `${BASE_URL}/sales_log?select=*&user_code=eq.${encodeURIComponent(userCode)}&sale_date=eq.${today}&order=id.desc`,
+                    { headers: HEADERS }
+                );
+                if (!logRes.ok) throw new Error(await logRes.text());
+                const logs = await logRes.json();
 
-            renderTable(userCode, products, logs || []);
+                renderTable(userCode, products, logs || []);
+            } catch (err) {
+                alert('조회 오류: ' + err.message);
+            }
         }
 
         function renderTable(userCode, products, logs) {
             document.getElementById('result-area').classList.remove('hidden');
             document.getElementById('display-user').innerText = escapeHTML(userCode);
             updateClock();
-            
+
             const tbody = document.getElementById('result-tbody');
             tbody.innerHTML = '';
 
@@ -362,7 +361,7 @@
                 const btnDisabled = remaining === 0 ? 'disabled' : '';
                 const undoDisabled = boughtToday === 0 ? 'disabled' : '';
 
-                const sellAllButton = prod.daily_limit > 1 
+                const sellAllButton = prod.daily_limit > 1
                     ? `<button class="btn-sell-all" ${btnDisabled} onclick="recordSale(this, '${prod.id}', ${remaining})">전체 차감</button>`
                     : '';
 
@@ -386,107 +385,130 @@
 
         async function recordSale(btn, productId, qty) {
             if (qty <= 0) return;
-            const client = getClient();
             btn.parentElement.querySelectorAll('button').forEach(b => b.disabled = true);
 
-            const { error } = await client.from('sales_log').insert([
-                { user_code: currentUserCode, product_id: productId, quantity: qty, sale_date: getTodayStr() }
-            ]);
-
-            if (error) alert('판매 기록 오류: ' + error.message);
+            try {
+                const res = await fetch(`${BASE_URL}/sales_log`, {
+                    method: 'POST',
+                    headers: { ...HEADERS, 'Prefer': 'return=minimal' },
+                    body: JSON.stringify({
+                        user_code: currentUserCode,
+                        product_id: productId,
+                        quantity: qty,
+                        sale_date: getTodayStr()
+                    })
+                });
+                if (!res.ok) throw new Error(await res.text());
+            } catch (err) {
+                alert('판매 기록 오류: ' + err.message);
+            }
             checkUserLimit();
         }
 
         async function undoSale(btn, productId) {
-            const client = getClient();
             btn.parentElement.querySelectorAll('button').forEach(b => b.disabled = true);
-
             const today = getTodayStr();
-            const { data: recentLogs } = await client
-                .from('sales_log')
-                .select('*')
-                .eq('user_code', currentUserCode)
-                .eq('product_id', productId)
-                .eq('sale_date', today)
-                .order('id', { ascending: false })
-                .limit(1);
 
-            if (!recentLogs || recentLogs.length === 0) return checkUserLimit();
+            try {
+                const res = await fetch(
+                    `${BASE_URL}/sales_log?select=*&user_code=eq.${encodeURIComponent(currentUserCode)}&product_id=eq.${encodeURIComponent(productId)}&sale_date=eq.${today}&order=id.desc&limit=1`,
+                    { headers: HEADERS }
+                );
+                const recentLogs = await res.json();
+                if (!recentLogs || recentLogs.length === 0) return checkUserLimit();
 
-            const latest = recentLogs[0];
-            const { error: delErr } = await client.from('sales_log').delete().eq('id', latest.id);
-            if (delErr) {
-                alert('취소 권한 오류: Supabase에서 delete 권한 SQL을 실행했는지 확인해주세요.');
-                return checkUserLimit();
-            }
+                const latest = recentLogs[0];
+                const delRes = await fetch(`${BASE_URL}/sales_log?id=eq.${latest.id}`, {
+                    method: 'DELETE',
+                    headers: HEADERS
+                });
+                if (!delRes.ok) throw new Error('Supabase에서 delete 권한 SQL을 실행했는지 확인해주세요.');
 
-            if (latest.quantity > 1) {
-                await client.from('sales_log').insert([
-                    { user_code: currentUserCode, product_id: productId, quantity: latest.quantity - 1, sale_date: today }
-                ]);
+                if (latest.quantity > 1) {
+                    await fetch(`${BASE_URL}/sales_log`, {
+                        method: 'POST',
+                        headers: { ...HEADERS, 'Prefer': 'return=minimal' },
+                        body: JSON.stringify({
+                            user_code: currentUserCode,
+                            product_id: productId,
+                            quantity: latest.quantity - 1,
+                            sale_date: today
+                        })
+                    });
+                }
+            } catch (err) {
+                alert('취소 오류: ' + err.message);
             }
             checkUserLimit();
         }
 
         async function loadDailyStats() {
-            const client = getClient();
-            if (!client) return;
-
             const targetDate = document.getElementById('stats-date-input').value || getTodayStr();
-            const { data: products } = await client.from('products').select('*').order('id');
-            const { data: logs } = await client
-                .from('sales_log')
-                .select('*')
-                .eq('sale_date', targetDate)
-                .order('id', { ascending: false });
+            try {
+                const prodRes = await fetch(`${BASE_URL}/products?select=*&order=id.asc`, { headers: HEADERS });
+                const products = await prodRes.json();
 
-            const safeLogs = logs || [];
-            const prodMap = {};
-            (products || []).forEach(p => prodMap[p.id] = p.name);
+                const logRes = await fetch(
+                    `${BASE_URL}/sales_log?select=*&sale_date=eq.${targetDate}&order=id.desc`,
+                    { headers: HEADERS }
+                );
+                const safeLogs = (await logRes.json()) || [];
 
-            const summaryEl = document.getElementById('stats-summary');
-            summaryEl.innerHTML = '';
-            (products || []).forEach(p => {
-                const totalSold = safeLogs
-                    .filter(l => l.product_id === p.id)
-                    .reduce((sum, l) => sum + l.quantity, 0);
-                summaryEl.innerHTML += `
-                    <div class="stat-box">
-                        <div class="stat-name">${escapeHTML(p.name)}</div>
-                        <div class="stat-val">${totalSold}개</div>
-                    </div>
-                `;
-            });
+                const prodMap = {};
+                (products || []).forEach(p => prodMap[p.id] = p.name);
 
-            document.getElementById('stats-total-count').innerText = `총 ${safeLogs.length}건`;
-            const tbody = document.getElementById('stats-tbody');
-            tbody.innerHTML = '';
+                const summaryEl = document.getElementById('stats-summary');
+                summaryEl.innerHTML = '';
+                (products || []).forEach(p => {
+                    const totalSold = safeLogs
+                        .filter(l => l.product_id === p.id)
+                        .reduce((sum, l) => sum + l.quantity, 0);
+                    summaryEl.innerHTML += `
+                        <div class="stat-box">
+                            <div class="stat-name">${escapeHTML(p.name)}</div>
+                            <div class="stat-val">${totalSold}개</div>
+                        </div>
+                    `;
+                });
 
-            if (safeLogs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" style="color: #64748b; padding: 24px;">해당 날짜의 판매 기록이 없습니다.</td></tr>`;
-                return;
+                document.getElementById('stats-total-count').innerText = `총 ${safeLogs.length}건`;
+                const tbody = document.getElementById('stats-tbody');
+                tbody.innerHTML = '';
+
+                if (safeLogs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" style="color: #64748b; padding: 24px;">해당 날짜의 판매 기록이 없습니다.</td></tr>`;
+                    return;
+                }
+
+                safeLogs.forEach(log => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="color: #64748b;">#${log.id}</td>
+                            <td style="font-weight: 700; color: #38bdf8;">${escapeHTML(log.user_code)}</td>
+                            <td>${escapeHTML(prodMap[log.product_id] || log.product_id)}</td>
+                            <td>${log.quantity}개</td>
+                            <td>
+                                <button class="btn-undo" onclick="deleteLogById(${log.id})">기록 삭제</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                alert('통계 조회 오류: ' + err.message);
             }
-
-            safeLogs.forEach(log => {
-                tbody.innerHTML += `
-                    <tr>
-                        <td style="color: #64748b;">#${log.id}</td>
-                        <td style="font-weight: 700; color: #38bdf8;">${escapeHTML(log.user_code)}</td>
-                        <td>${escapeHTML(prodMap[log.product_id] || log.product_id)}</td>
-                        <td>${log.quantity}개</td>
-                        <td>
-                            <button class="btn-undo" onclick="deleteLogById(${log.id})">기록 삭제</button>
-                        </td>
-                    </tr>
-                `;
-            });
         }
 
         async function deleteLogById(logId) {
-            const client = getClient();
-            const { error } = await client.from('sales_log').delete().eq('id', logId);
-            if (error) alert('삭제 오류: ' + error.message);
-            else loadDailyStats();
+            try {
+                const res = await fetch(`${BASE_URL}/sales_log?id=eq.${logId}`, {
+                    method: 'DELETE',
+                    headers: HEADERS
+                });
+                if (!res.ok) throw new Error(await res.text());
+                loadDailyStats();
+            } catch (err) {
+                alert('삭제 오류: ' + err.message);
+            }
         }
     </script>
 </body>
