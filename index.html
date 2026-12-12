@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>무명트라넷 - 일일 판매 한도 조회</title>
+    <title>무명트라넷 - 일일 판매 한도 관리</title>
     <script>
         const s = document.createElement('script');
         s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
@@ -25,12 +25,12 @@
             background: #141923;
             border: 1px solid #262f40;
             border-radius: 16px;
-            padding: 40px 35px;
+            padding: 36px 32px;
             width: 100%;
-            max-width: 740px;
+            max-width: 780px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
         }
-        .header { text-align: center; margin-bottom: 32px; }
+        .header { text-align: center; margin-bottom: 24px; }
         .logo-text {
             font-size: 30px;
             font-weight: 900;
@@ -38,17 +38,44 @@
             background: linear-gradient(135deg, #ffffff 0%, #94a3b8 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
-        .subtitle { font-size: 17px; font-weight: 600; color: #cbd5e1; }
+        .subtitle { font-size: 16px; font-weight: 600; color: #94a3b8; }
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            background: #0f131b;
+            padding: 6px;
+            border-radius: 10px;
+            margin-bottom: 28px;
+            border: 1px solid #1e2533;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background: #1e2636;
+            color: #f8fafc;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .tab-btn:hover:not(.active) { color: #cbd5e1; }
         .input-label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 8px; }
         .search-group { display: flex; gap: 10px; margin-bottom: 24px; }
-        input {
+        input[type="text"], input[type="date"] {
             flex: 1;
             background: #1c2331;
             border: 1px solid #2e384d;
             border-radius: 8px;
-            padding: 14px 16px;
+            padding: 13px 16px;
             color: #ffffff;
             font-size: 15px;
             outline: none;
@@ -56,12 +83,13 @@
         }
         input:focus { border-color: #64748b; }
         input::placeholder { color: #475569; }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
         .btn-primary {
             background: linear-gradient(90deg, #e2e8f0 0%, #cbd5e1 100%);
             color: #0f172a;
             border: none;
             border-radius: 8px;
-            padding: 0 28px;
+            padding: 0 26px;
             font-size: 15px;
             font-weight: 700;
             cursor: pointer;
@@ -97,12 +125,12 @@
             color: #94a3b8;
             font-size: 13px;
             font-weight: 600;
-            padding: 12px 10px;
+            padding: 12px 8px;
             text-align: center;
             border-bottom: 1px solid #2e384d;
         }
         td {
-            padding: 14px 10px;
+            padding: 13px 8px;
             text-align: center;
             font-size: 14px;
             border-bottom: 1px solid #1e2533;
@@ -113,71 +141,134 @@
         .action-group {
             display: flex;
             justify-content: center;
-            gap: 6px;
+            gap: 5px;
+            flex-wrap: wrap;
         }
         .btn-sell {
             background: #263147;
             color: #e2e8f0;
             border: 1px solid #3b4a6b;
             border-radius: 6px;
-            padding: 7px 12px;
-            font-size: 13px;
+            padding: 6px 11px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
         }
         .btn-sell:hover:not(:disabled) { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
         .btn-sell:disabled { background: #181e29; color: #475569; border-color: #222a38; cursor: not-allowed; }
-        
         .btn-sell-all {
             background: rgba(239, 68, 68, 0.15);
             color: #f87171;
             border: 1px solid rgba(239, 68, 68, 0.4);
             border-radius: 6px;
-            padding: 7px 12px;
-            font-size: 13px;
+            padding: 6px 11px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
         }
         .btn-sell-all:hover:not(:disabled) { background: #ef4444; color: #ffffff; border-color: #ef4444; }
         .btn-sell-all:disabled { background: #181e29; color: #475569; border-color: #222a38; cursor: not-allowed; }
-        
+        .btn-undo {
+            background: #1e2530;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-undo:hover:not(:disabled) { background: #475569; color: #ffffff; }
+        .btn-undo:disabled { background: #141923; color: #334155; border-color: #1e2533; cursor: not-allowed; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-box {
+            background: #1c2331;
+            border: 1px solid #2e384d;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-name { font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+        .stat-val { font-size: 22px; font-weight: 800; color: #38bdf8; }
+        .log-scroll { max-height: 280px; overflow-y: auto; border: 1px solid #262f40; border-radius: 8px; }
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
     </style>
 </head>
 <body>
-
     <div class="card">
         <div class="header">
             <div class="logo-text">무명트라넷</div>
-            <div class="subtitle">일일 판매 한도 조회</div>
+            <div class="subtitle">일일 판매 한도 및 내역 관리</div>
         </div>
 
-        <label class="input-label" for="user-code-input">유저 고유번호 (테스트: 873)</label>
-        <div class="search-group">
-            <input type="text" id="user-code-input" placeholder="유저 고유번호를 입력하세요" onkeyup="if(event.key==='Enter') checkUserLimit()" autofocus>
-            <button class="btn-primary" onclick="checkUserLimit()">조회</button>
+        <div class="nav-tabs">
+            <button id="tab-lookup" class="tab-btn active" onclick="switchTab('lookup')">유저 한도 조회 / 차감</button>
+            <button id="tab-stats" class="tab-btn" onclick="switchTab('stats')">날짜별 전체 판매 통계</button>
         </div>
 
-        <div id="result-area" class="hidden">
-            <div class="result-header">
-                <span>대상 유저: <span id="display-user" class="user-badge"></span></span>
-                <span id="live-clock" class="clock-badge"></span>
+        <div id="view-lookup">
+            <label class="input-label" for="user-code-input">유저 고유번호 (테스트: 873)</label>
+            <div class="search-group">
+                <input type="text" id="user-code-input" placeholder="유저 고유번호를 입력하세요" onkeyup="if(event.key==='Enter') checkUserLimit()" autofocus>
+                <button class="btn-primary" onclick="checkUserLimit()">조회</button>
             </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>품목명</th>
-                        <th>일일 한도</th>
-                        <th>금일 구매</th>
-                        <th>잔여 가능</th>
-                        <th>판매 처리</th>
-                    </tr>
-                </thead>
-                <tbody id="result-tbody"></tbody>
-            </table>
+
+            <div id="result-area" class="hidden">
+                <div class="result-header">
+                    <span>대상 유저: <span id="display-user" class="user-badge"></span></span>
+                    <span id="live-clock" class="clock-badge"></span>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>품목명</th>
+                            <th>일일 한도</th>
+                            <th>금일 구매</th>
+                            <th>잔여 가능</th>
+                            <th>판매 처리 / 취소</th>
+                        </tr>
+                    </thead>
+                    <tbody id="result-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-stats" class="hidden">
+            <label class="input-label" for="stats-date-input">조회할 날짜 선택 (어제 / 오늘)</label>
+            <div class="search-group">
+                <input type="date" id="stats-date-input">
+                <button class="btn-primary" onclick="loadDailyStats()">통계 조회</button>
+            </div>
+
+            <div id="stats-summary" class="stats-grid"></div>
+
+            <div class="result-header" style="margin-top: 10px;">
+                <span>상세 판매 기록 (최신순)</span>
+                <span id="stats-total-count" style="font-size: 13px; color: #94a3b8;"></span>
+            </div>
+            <div class="log-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>기록 번호</th>
+                            <th>유저 고유번호</th>
+                            <th>품목명</th>
+                            <th>차감 수량</th>
+                            <th>관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stats-tbody"></tbody>
+                </table>
+            </div>
         </div>
 
         <div class="footer-note">MUMYEONG INTRANET SYSTEM</div>
@@ -202,7 +293,10 @@
             }[tag]));
         }
 
-        // 실시간 초 단위 시계 업데이트
+        function getTodayStr() {
+            return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        }
+
         function updateClock() {
             const now = new Date();
             const yyyy = now.getFullYear();
@@ -212,12 +306,25 @@
             const min = String(now.getMinutes()).padStart(2, '0');
             const ss = String(now.getSeconds()).padStart(2, '0');
             const clockEl = document.getElementById('live-clock');
-            if (clockEl) {
-                clockEl.innerText = `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss} 기준`;
-            }
+            if (clockEl) clockEl.innerText = `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss} 기준`;
         }
         setInterval(updateClock, 1000);
         updateClock();
+
+        function switchTab(tabName) {
+            document.getElementById('tab-lookup').classList.toggle('active', tabName === 'lookup');
+            document.getElementById('tab-stats').classList.toggle('active', tabName === 'stats');
+            document.getElementById('view-lookup').classList.toggle('hidden', tabName !== 'lookup');
+            document.getElementById('view-stats').classList.toggle('hidden', tabName !== 'stats');
+
+            if (tabName === 'stats') {
+                const dateInput = document.getElementById('stats-date-input');
+                if (!dateInput.value) dateInput.value = getTodayStr();
+                loadDailyStats();
+            } else {
+                document.getElementById('user-code-input').focus();
+            }
+        }
 
         async function checkUserLimit() {
             const client = getClient();
@@ -227,19 +334,16 @@
             if (!userCode) return alert('유저 고유번호를 입력해주세요.');
             currentUserCode = userCode;
 
-            const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-
+            const today = getTodayStr();
             const { data: products, error: prodErr } = await client.from('products').select('*').order('id');
-            if (prodErr) {
-                alert('조회 에러: ' + prodErr.message);
-                return;
-            }
+            if (prodErr) return alert('조회 에러: ' + prodErr.message);
 
             const { data: logs } = await client
                 .from('sales_log')
                 .select('*')
                 .eq('user_code', userCode)
-                .eq('sale_date', today);
+                .eq('sale_date', today)
+                .order('id', { ascending: false });
 
             renderTable(userCode, products, logs || []);
         }
@@ -253,14 +357,120 @@
             tbody.innerHTML = '';
 
             products.forEach(prod => {
-                const boughtToday = logs
-                    .filter(l => l.product_id === prod.id)
-                    .reduce((sum, l) => sum + l.quantity, 0);
+                const prodLogs = logs.filter(l => l.product_id === prod.id);
+                const boughtToday = prodLogs.reduce((sum, l) => sum + l.quantity, 0);
                 const remaining = Math.max(0, prod.daily_limit - boughtToday);
 
                 const statusClass = remaining === 0 ? 'sold-out' : 'available';
                 const statusText = remaining === 0 ? '한도 초과 (0개)' : `${remaining}개 가능`;
                 const btnDisabled = remaining === 0 ? 'disabled' : '';
+                const undoDisabled = boughtToday === 0 ? 'disabled' : '';
 
-                // 일일 한도가 2개 이상인 품목(슈퍼패키지, 식품패키지)에만 빨간색 전체 판매 차감 버튼 추가
                 const sellAllButton = prod.daily_limit > 1 
+                    ? `<button class="btn-sell-all" ${btnDisabled} onclick="recordSale(this, '${prod.id}', ${remaining})">전체 차감</button>`
+                    : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight: 600;">${escapeHTML(prod.name)}</td>
+                        <td>${prod.daily_limit}개</td>
+                        <td>${boughtToday}개</td>
+                        <td class="${statusClass}">${statusText}</td>
+                        <td>
+                            <div class="action-group">
+                                <button class="btn-sell" ${btnDisabled} onclick="recordSale(this, '${prod.id}', 1)">1개 차감</button>
+                                ${sellAllButton}
+                                <button class="btn-undo" ${undoDisabled} onclick="undoSale(this, '${prod.id}')">취소(-1)</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function recordSale(btn, productId, qty) {
+            if (qty <= 0) return;
+            const client = getClient();
+            btn.parentElement.querySelectorAll('button').forEach(b => b.disabled = true);
+
+            const { error } = await client.from('sales_log').insert([
+                { user_code: currentUserCode, product_id: productId, quantity: qty, sale_date: getTodayStr() }
+            ]);
+
+            if (error) alert('판매 기록 오류: ' + error.message);
+            checkUserLimit();
+        }
+
+        async function undoSale(btn, productId) {
+            const client = getClient();
+            btn.parentElement.querySelectorAll('button').forEach(b => b.disabled = true);
+
+            const today = getTodayStr();
+            const { data: recentLogs } = await client
+                .from('sales_log')
+                .select('*')
+                .eq('user_code', currentUserCode)
+                .eq('product_id', productId)
+                .eq('sale_date', today)
+                .order('id', { ascending: false })
+                .limit(1);
+
+            if (!recentLogs || recentLogs.length === 0) return checkUserLimit();
+
+            const latest = recentLogs[0];
+            const { error: delErr } = await client.from('sales_log').delete().eq('id', latest.id);
+            if (delErr) {
+                alert('취소 권한 오류: Supabase에서 delete 권한 SQL을 실행했는지 확인해주세요.');
+                return checkUserLimit();
+            }
+
+            if (latest.quantity > 1) {
+                await client.from('sales_log').insert([
+                    { user_code: currentUserCode, product_id: productId, quantity: latest.quantity - 1, sale_date: today }
+                ]);
+            }
+            checkUserLimit();
+        }
+
+        async function loadDailyStats() {
+            const client = getClient();
+            if (!client) return;
+
+            const targetDate = document.getElementById('stats-date-input').value || getTodayStr();
+            const { data: products } = await client.from('products').select('').order('id');
+const { data: logs } = await client
+.from('sales_log')
+.select('')
+.eq('sale_date', targetDate)
+.order('id', { ascending: false });
+const safeLogs = logs || [];
+const prodMap = {};
+(products || []).forEach(p => prodMap[p.id] = p.name);
+const summaryEl = document.getElementById('stats-summary');
+summaryEl.innerHTML = '';
+(products || []).forEach(p => {
+const totalSold = safeLogs
+.filter(l => l.product_id === p.id)
+.reduce((sum, l) => sum + l.quantity, 0);
+summaryEl.innerHTML += <div class="stat-box"> <div class="stat-name">${escapeHTML(p.name)}</div> <div class="stat-val">${totalSold}개</div> </div>;
+});
+document.getElementById('stats-total-count').innerText = 총 ${safeLogs.length}건;
+const tbody = document.getElementById('stats-tbody');
+tbody.innerHTML = '';
+if (safeLogs.length === 0) {
+tbody.innerHTML = <tr><td colspan="5" style="color: #64748b; padding: 24px;">해당 날짜의 판매 기록이 없습니다.</td></tr>;
+return;
+}
+safeLogs.forEach(log => {
+tbody.innerHTML += `
+#${log.id}
+${escapeHTML(log.user_code)}${escapeHTML(prodMap[log.product_id] || log.product_id)}${log.quantity}개기록 삭제`;
+});
+}
+async function deleteLogById(logId) {
+const client = getClient();
+const { error } = await client.from('sales_log').delete().eq('id', logId);
+if (error) alert('삭제 오류: ' + error.message);
+else loadDailyStats();
+}
+
