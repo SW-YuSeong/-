@@ -229,12 +229,45 @@
         .working{color:#38bdf8;font-weight:700}
         .warn{color:#fbbf24;font-weight:700}
         
+
+        /* 로그인 */
+        #login-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at top,#1b2234 0%,#0d111a 100%)}
+        #login-overlay.hidden{display:none}
+        .login-card{background:#141923;border:1px solid #262f40;border-radius:16px;padding:36px 32px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+        .login-tabs{display:flex;margin:20px 0 22px;border-bottom:1px solid #262f40}
+        .login-tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;color:#94a3b8;padding:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
+        .login-tab.active{color:#fff;border-bottom-color:#38bdf8}
+        .login-card input[type="text"],.login-card input[type="password"]{width:100%;flex:none;margin-bottom:16px;padding:14px 16px}
+        .login-card .btn-primary{width:100%;padding:14px}
+        .login-msg{font-size:13px;color:#f87171;min-height:18px;margin:-4px 0 12px}
+        .login-help{font-size:12px;color:#64748b;line-height:1.7;margin-top:18px}
+        
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
     </style>
 </head>
 <body>
-    <div class="card">
+    <div id="login-overlay">
+        <div class="login-card">
+            <div class="header" style="margin-bottom:0">
+                <div class="logo-text">무명트라넷</div>
+                <div class="subtitle" style="font-size:13px;font-weight:500">내부 직원 전용</div>
+            </div>
+            <div class="login-tabs">
+                <button id="lt-login" class="login-tab active" onclick="setLoginMode('login')">로그인</button>
+                <button id="lt-register" class="login-tab" onclick="setLoginMode('register')">계정 만들기</button>
+            </div>
+            <label class="input-label" for="lg-code">고유번호</label>
+            <input type="text" id="lg-code" inputmode="numeric" placeholder="인게임 고유번호(숫자)" autocomplete="username">
+            <label class="input-label" for="lg-pw">비밀번호</label>
+            <input type="password" id="lg-pw" placeholder="4자 이상" autocomplete="current-password" onkeyup="if(event.key==='Enter') submitLogin()">
+            <div id="lg-msg" class="login-msg"></div>
+            <button id="lg-btn" class="btn-primary" onclick="submitLogin()">로그인</button>
+            <div id="lg-help" class="login-help"></div>
+        </div>
+    </div>
+
+    <div class="card hidden" id="app-card">
         <div class="header">
             <div class="logo-text">무명트라넷</div>
             <div class="subtitle">일일 판매 한도 조회</div>
@@ -243,7 +276,9 @@
         <div class="tab-nav">
             <button id="tabbtn-sales" class="tab-btn active" onclick="showTab('sales')">판매 한도</button>
             <button id="tabbtn-attendance" class="tab-btn" onclick="showTab('attendance')">출퇴근</button>
-            <button id="tabbtn-admin" class="tab-btn" onclick="showTab('admin')">관리자</button>
+            <button id="tabbtn-admin" class="tab-btn hidden" onclick="showTab('admin')">관리자</button>
+            <span id="who" style="margin-left:auto;align-self:center;font-size:13px;color:#94a3b8"></span>
+            <button class="tab-btn" onclick="logout()" style="padding:10px 12px;font-weight:600">로그아웃</button>
         </div>
 
         <div id="tab-sales">
@@ -307,20 +342,13 @@
 
         <!-- 관리자 -->
         <div id="tab-admin" class="hidden">
-            <div id="admin-lock">
-                <label class="input-label" for="admin-pin">관리자 PIN</label>
-                <div class="search-group">
-                    <input type="password" id="admin-pin" placeholder="PIN 입력" onkeyup="if(event.key==='Enter') adminLogin()">
-                    <button class="btn-primary" onclick="adminLogin()">확인</button>
-                </div>
-            </div>
-            <div id="admin-panel" class="hidden">
+            <div id="admin-panel">
                 <div class="filter-row">
                     <input type="date" id="adm-from"><span>~</span><input type="date" id="adm-to">
                     <input type="text" id="adm-user" placeholder="유저번호 (선택)">
                     <button class="btn-primary" onclick="loadAdminAttendance()">조회</button>
                     <button class="btn-undo" onclick="exportCSV()">CSV</button>
-                    <button class="btn-undo" onclick="adminLogout()">잠금</button>
+                    
                 </div>
                 <div id="adm-summary" class="chip-row"></div>
                 <table>
@@ -381,7 +409,7 @@
 
         // 페이지 열리자마자 금일 전 품목 한도 도달 유저 리스트 자동 로드
         window.addEventListener('DOMContentLoaded', () => {
-            loadMaxedUsers();
+            initAuth(); // 로그인 확인 후 enterApp()에서 데이터 로드
         });
 
         // 금일 모든 품목 한도에 도달한 유저 계산 및 표시
@@ -561,11 +589,10 @@
         }
 
         // ===================== 출퇴근 / 관리자 =====================
-        const ADMIN_PIN = '0000'; // ← 반드시 본인이 정한 값으로 변경하세요
         const pad = n => String(n).padStart(2, '0');
         let adminRows = [];
 
-        function showTab(name) {
+        function _showTab(name) {
             ['sales', 'attendance', 'admin'].forEach(t => {
                 document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
                 document.getElementById('tabbtn-' + t).classList.toggle('active', t === name);
@@ -638,24 +665,6 @@
         }
 
         // ---- 관리자용 ----
-        function adminLogin() {
-            const pinEl = document.getElementById('admin-pin');
-            if (pinEl.value !== ADMIN_PIN) return alert('PIN이 올바르지 않습니다.');
-            pinEl.value = '';
-            document.getElementById('admin-lock').classList.add('hidden');
-            document.getElementById('admin-panel').classList.remove('hidden');
-            const t = getTodayStr();
-            if (!document.getElementById('adm-from').value) document.getElementById('adm-from').value = t;
-            if (!document.getElementById('adm-to').value) document.getElementById('adm-to').value = t;
-            loadAdminAttendance();
-        }
-        function adminLogout() {
-            adminRows = [];
-            document.getElementById('adm-tbody').innerHTML = '';
-            document.getElementById('admin-panel').classList.add('hidden');
-            document.getElementById('admin-lock').classList.remove('hidden');
-        }
-
         async function loadAdminAttendance() {
             const from = document.getElementById('adm-from').value;
             const to = document.getElementById('adm-to').value;
@@ -728,6 +737,113 @@
             a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
             a.download = `attendance_${document.getElementById('adm-from').value}_${document.getElementById('adm-to').value}.csv`;
             a.click();
+        }
+
+        // ===================== 로그인 / 인증 =====================
+        const $ = id => document.getElementById(id);
+        const SESSION_KEY = 'mumyeong_session';
+        let me = null;
+        let loginMode = 'login';
+
+        const AUTH_ERR = {
+            NO_ACCOUNT: '등록되지 않은 고유번호입니다. 관리자에게 문의하거나 계정 만들기로 신청해주세요.',
+            PENDING: '관리자 승인 대기 중인 계정입니다.',
+            BAD_PASSWORD: '비밀번호가 올바르지 않습니다.',
+            SHORT_PASSWORD: '비밀번호는 4자 이상이어야 합니다.',
+            BAD_CODE: '고유번호는 숫자만 입력해주세요.',
+            EXISTS: '이미 등록된 고유번호입니다.'
+        };
+        function authMsg(e) {
+            const k = Object.keys(AUTH_ERR).find(k => e.message.includes(k));
+            return k ? AUTH_ERR[k] : '오류: ' + e.message;
+        }
+        async function rpc(fn, args) {
+            const res = await fetch(`${BASE_URL}/rpc/${fn}`, { method: 'POST', headers: HEADERS, body: JSON.stringify(args) });
+            const text = await res.text();
+            if (!res.ok) {
+                let m = text;
+                try { m = JSON.parse(text).message; } catch (e) {}
+                throw new Error(m);
+            }
+            return text ? JSON.parse(text) : null;
+        }
+
+        function setLoginMode(mode) {
+            loginMode = mode;
+            $('lt-login').classList.toggle('active', mode === 'login');
+            $('lt-register').classList.toggle('active', mode === 'register');
+            $('lg-btn').innerText = mode === 'login' ? '로그인' : '계정 신청';
+            $('lg-pw').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+            $('lg-msg').innerText = '';
+            $('lg-help').innerHTML = mode === 'login'
+                ? '로그인하면 이 기기에서는 다음에 자동으로 들어옵니다.<br>관리자가 추가한 계정은 처음 로그인할 때 입력한 비밀번호로 설정됩니다.'
+                : '계정을 신청하면 관리자 승인 후 로그인할 수 있습니다.';
+        }
+        setLoginMode('login');
+
+        async function submitLogin() {
+            const code = $('lg-code').value.trim();
+            const pw = $('lg-pw').value;
+            const msg = $('lg-msg');
+            msg.style.color = '#f87171';
+            msg.innerText = '';
+            if (!/^\d+$/.test(code)) return msg.innerText = '고유번호는 숫자만 입력해주세요.';
+            if (pw.length < 4) return msg.innerText = '비밀번호는 4자 이상 입력해주세요.';
+            $('lg-btn').disabled = true;
+            try {
+                if (loginMode === 'register') {
+                    await rpc('staff_register', { p_code: code, p_pw: pw });
+                    setLoginMode('login');
+                    msg.style.color = '#34d399';
+                    msg.innerText = '신청 완료! 관리자 승인 후 로그인할 수 있습니다.';
+                } else {
+                    const r = await rpc('staff_login', { p_code: code, p_pw: pw });
+                    localStorage.setItem(SESSION_KEY, JSON.stringify({ code: r.user_code, token: r.token }));
+                    $('lg-pw').value = '';
+                    enterApp(r);
+                }
+            } catch (e) { msg.innerText = authMsg(e); }
+            $('lg-btn').disabled = false;
+        }
+
+        async function initAuth() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+                if (!saved) return;
+                const r = await rpc('staff_check', { p_code: saved.code, p_token: saved.token });
+                if (r) { r.token = saved.token; enterApp(r); }
+                else localStorage.removeItem(SESSION_KEY);
+            } catch (e) { console.error('자동 로그인 확인 실패:', e); }
+        }
+
+        function enterApp(r) {
+            me = r;
+            $('login-overlay').classList.add('hidden');
+            $('app-card').classList.remove('hidden');
+            $('who').innerText = r.user_code + (r.role === 'admin' ? ' (관리자)' : '');
+            $('tabbtn-admin').classList.toggle('hidden', r.role !== 'admin');
+            $('att-user-input').value = r.user_code;   // 출퇴근은 본인 번호로만
+            $('att-user-input').readOnly = true;
+            _showTab('sales');
+            loadMaxedUsers();
+            loadMyAttendance();
+        }
+
+        async function logout() {
+            try { await rpc('staff_logout', { p_token: me.token }); } catch (e) {}
+            localStorage.removeItem(SESSION_KEY);
+            location.reload();
+        }
+
+        function showTab(name) {
+            if (!me || (name === 'admin' && me.role !== 'admin')) return;
+            _showTab(name);
+            if (name === 'admin') {
+                const t = getTodayStr();
+                if (!$('adm-from').value) $('adm-from').value = t;
+                if (!$('adm-to').value) $('adm-to').value = t;
+                loadAdminAttendance();
+            }
         }
     </script>
 </body>
