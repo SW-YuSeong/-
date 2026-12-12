@@ -150,6 +150,64 @@
         }
         .btn-undo:hover:not(:disabled) { background: #475569; color: #ffffff; }
         .btn-undo:disabled { background: #141923; color: #334155; border-color: #1e2533; cursor: not-allowed; }
+
+        /* 금일 전 품목 한도 초과 유저 리스트 섹션 */
+        .maxed-section {
+            margin-top: 28px;
+            padding-top: 22px;
+            border-top: 1px solid #262f40;
+        }
+        .maxed-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #f87171;
+        }
+        .maxed-count {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        .maxed-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #10141d;
+            border: 1px solid #1e2533;
+            border-radius: 10px;
+            padding: 14px;
+            min-height: 52px;
+            align-items: center;
+        }
+        .maxed-chip {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .maxed-chip:hover {
+            background: rgba(239, 68, 68, 0.25);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+        .maxed-empty {
+            color: #64748b;
+            font-size: 13px;
+            width: 100%;
+            text-align: center;
+        }
+
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
     </style>
@@ -186,6 +244,17 @@
             </table>
         </div>
 
+        <!-- 금일 모든 품목 한도 도달 유저 리스트 -->
+        <div class="maxed-section">
+            <div class="maxed-header">
+                <span>금일 전 품목 구매 제한 도달 유저 (00시 초기화)</span>
+                <span id="maxed-count" class="maxed-count">0명</span>
+            </div>
+            <div id="maxed-user-list" class="maxed-list">
+                <span class="maxed-empty">불러오는 중...</span>
+            </div>
+        </div>
+
         <div class="footer-note">MUMYEONG INTRANET SYSTEM</div>
     </div>
 
@@ -199,6 +268,7 @@
         };
 
         let currentUserCode = '';
+        let lastDateStr = '';
 
         function escapeHTML(str) {
             return String(str).replace(/[&<>'"]/g, tag => ({
@@ -218,11 +288,77 @@
             const hh = String(now.getHours()).padStart(2, '0');
             const min = String(now.getMinutes()).padStart(2, '0');
             const ss = String(now.getSeconds()).padStart(2, '0');
+            const currentDate = `${yyyy}-${mm}-${dd}`;
+
             const clockEl = document.getElementById('live-clock');
-            if (clockEl) clockEl.innerText = `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss} 기준`;
+            if (clockEl) clockEl.innerText = `${currentDate} ${hh}:${min}:${ss} 기준`;
+
+            // 00:00:00 자정이 지나 날짜가 바뀌면 리스트 및 조회 화면 자동 초기화
+            if (lastDateStr && lastDateStr !== currentDate) {
+                lastDateStr = currentDate;
+                loadMaxedUsers();
+                if (currentUserCode) checkUserLimit();
+            }
+            lastDateStr = currentDate;
         }
         setInterval(updateClock, 1000);
         updateClock();
+
+        // 페이지 열리자마자 금일 전 품목 한도 도달 유저 리스트 자동 로드
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMaxedUsers();
+        });
+
+        // 금일 모든 품목 한도에 도달한 유저 계산 및 표시
+        async function loadMaxedUsers() {
+            const today = getTodayStr();
+            const listEl = document.getElementById('maxed-user-list');
+            const countEl = document.getElementById('maxed-count');
+
+            try {
+                const prodRes = await fetch(`${BASE_URL}/products?select=*&order=id.asc`, { headers: HEADERS });
+                const products = await prodRes.json();
+
+                const logRes = await fetch(`${BASE_URL}/sales_log?select=*&sale_date=eq.${today}`, { headers: HEADERS });
+                const logs = (await logRes.json()) || [];
+
+                if (!products || products.length === 0) {
+                    listEl.innerHTML = `<span class="maxed-empty">등록된 품목이 없습니다.</span>`;
+                    countEl.innerText = '0명';
+                    return;
+                }
+
+                // 유저별 -> 품목별 금일 구매 수량 집계
+                const userTotals = {};
+                logs.forEach(log => {
+                    if (!userTotals[log.user_code]) userTotals[log.user_code] = {};
+                    userTotals[log.user_code][log.product_id] = (userTotals[log.user_code][log.product_id] || 0) + log.quantity;
+                });
+
+                // 모든 품목에 대해 금일 구매 수량 >= 일일 한도인 유저만 필터링
+                const maxedUsers = Object.keys(userTotals).filter(userCode => {
+                    return products.every(prod => (userTotals[userCode][prod.id] || 0) >= prod.daily_limit);
+                });
+
+                countEl.innerText = `${maxedUsers.length}명`;
+
+                if (maxedUsers.length === 0) {
+                    listEl.innerHTML = `<span class="maxed-empty">금일 모든 품목 구매 제한에 도달한 유저가 없습니다.</span>`;
+                } else {
+                    listEl.innerHTML = maxedUsers.map(code => 
+                        `<span class="maxed-chip" title="클릭 시 해당 유저 상세 조회" onclick="selectMaxedUser('${escapeHTML(code)}')">${escapeHTML(code)}</span>`
+                    ).join('');
+                }
+            } catch (err) {
+                console.error('제한 유저 로드 오류:', err);
+            }
+        }
+
+        // 리스트에 뜬 유저 번호 클릭 시 바로 상단 입력창에 넣고 조회
+        function selectMaxedUser(code) {
+            document.getElementById('user-code-input').value = code;
+            checkUserLimit();
+        }
 
         async function checkUserLimit() {
             const userCode = document.getElementById('user-code-input').value.trim();
@@ -307,7 +443,8 @@
             } catch (err) {
                 alert('판매 기록 오류: ' + err.message);
             }
-            checkUserLimit();
+            await checkUserLimit();
+            loadMaxedUsers(); // 차감 직후 전 품목 제한 리스트 즉시 갱신
         }
 
         async function undoSale(btn, productId) {
@@ -344,7 +481,8 @@
             } catch (err) {
                 alert('복구 오류: ' + err.message);
             }
-            checkUserLimit();
+            await checkUserLimit();
+            loadMaxedUsers(); // 복구 직후 리스트에서 자동 제외되도록 즉시 갱신
         }
     </script>
 </body>
