@@ -227,7 +227,7 @@
                         <td>${boughtToday}개</td>
                         <td class="${statusClass}">${statusText}</td>
                         <td>
-                            <button class="btn-sell" ${btnDisabled} onclick="recordSale('${prod.id}', '${escapeHTML(prod.name)}')">
+                            <button class="btn-sell" ${btnDisabled} onclick="recordSale(this, '${prod.id}')">
                                 1개 판매 차감
                             </button>
                         </td>
@@ -236,9 +236,9 @@
             });
         }
 
-        async function recordSale(productId, productName) {
+        async function recordSale(btn, productId) {
             const client = getClient();
-            if (!confirm(`[${currentUserCode}] 유저에게 '${productName}' 1개를 판매 처리할까요?`)) return;
+            btn.disabled = true; // 중복 클릭 방지
 
             const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
             const { error } = await client.from('sales_log').insert([
@@ -247,6 +247,7 @@
 
             if (error) {
                 alert('판매 기록 오류: ' + error.message);
+                btn.disabled = false;
             } else {
                 checkUserLimit();
             }
