@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EXIT INTRANET - 일일 판매 한도 조회</title>
+    <title>무명트라넷 - 일일 판매 한도 조회</title>
     <script>
         const s = document.createElement('script');
         s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
@@ -32,16 +32,15 @@
         }
         .header { text-align: center; margin-bottom: 32px; }
         .logo-text {
-            font-size: 32px;
+            font-size: 30px;
             font-weight: 900;
-            letter-spacing: 3px;
-            font-style: italic;
+            letter-spacing: 2px;
             background: linear-gradient(135deg, #ffffff 0%, #94a3b8 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             margin-bottom: 8px;
         }
-        .subtitle { font-size: 18px; font-weight: 700; color: #e2e8f0; }
+        .subtitle { font-size: 17px; font-weight: 600; color: #cbd5e1; }
         .input-label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 8px; }
         .search-group { display: flex; gap: 10px; margin-bottom: 24px; }
         input {
@@ -127,11 +126,11 @@
 
     <div class="card">
         <div class="header">
-            <div class="logo-text">EXIT</div>
+            <div class="logo-text">무명트라넷</div>
             <div class="subtitle">일일 판매 한도 조회</div>
         </div>
 
-        <label class="input-label" for="user-code-input">유저 고유번호 (테스트: U1001)</label>
+        <label class="input-label" for="user-code-input">유저 고유번호 (테스트: 873)</label>
         <div class="search-group">
             <input type="text" id="user-code-input" placeholder="유저 고유번호를 입력하세요" onkeyup="if(event.key==='Enter') checkUserLimit()" autofocus>
             <button class="btn-primary" onclick="checkUserLimit()">조회</button>
@@ -156,7 +155,7 @@
             </table>
         </div>
 
-        <div class="footer-note">INTERNAL MANAGEMENT SYSTEM</div>
+        <div class="footer-note">MUMYEONG INTRANET SYSTEM</div>
     </div>
 
     <script>
