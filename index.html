@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>무명트라넷 - 일일 판매 한도 조회</title>
+    <title>무명트라넷</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -22,7 +22,7 @@
             border-radius: 16px;
             padding: 40px 35px;
             width: 100%;
-            max-width: 760px;
+            max-width: 900px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
         }
         .header { text-align: center; margin-bottom: 32px; }
@@ -208,6 +208,27 @@
             text-align: center;
         }
 
+
+        /* 탭 / 출퇴근 / 관리자 */
+        .tab-nav{display:flex;gap:6px;margin-bottom:26px;border-bottom:1px solid #262f40}
+        .tab-btn{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;color:#94a3b8;padding:10px 18px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+        .tab-btn.active{color:#38bdf8;border-bottom-color:#38bdf8}
+        input[type="date"],input[type="password"]{background:#1c2331;border:1px solid #2e384d;border-radius:8px;padding:12px 14px;color:#fff;font-size:14px;outline:none;color-scheme:dark}
+        input[type="password"]{flex:1}
+        .att-actions{display:flex;gap:10px}
+        .btn-in,.btn-out{flex:1;border-radius:8px;padding:16px;font-size:16px;font-weight:800;cursor:pointer;border:1px solid;font-family:inherit}
+        .btn-in{background:rgba(52,211,153,.15);color:#34d399;border-color:rgba(52,211,153,.4)}
+        .btn-out{background:rgba(251,146,60,.15);color:#fb923c;border-color:rgba(251,146,60,.4)}
+        .btn-in:disabled,.btn-out:disabled{background:#181e29;color:#475569;border-color:#222a38;cursor:not-allowed}
+        .att-today{background:#10141d;border:1px solid #1e2533;border-radius:10px;padding:16px;margin:18px 0;text-align:center;font-size:14px;color:#cbd5e1;line-height:1.8}
+        .chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+        .chip{background:#1e293b;color:#cbd5e1;padding:6px 12px;border-radius:6px;font-size:13px;font-weight:700}
+        .filter-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;color:#94a3b8}
+        .filter-row input[type="text"]{flex:none;width:150px;padding:12px 14px;font-size:14px}
+        .filter-row .btn-primary{padding:12px 20px}
+        .working{color:#38bdf8;font-weight:700}
+        .warn{color:#fbbf24;font-weight:700}
+        
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
     </style>
@@ -219,6 +240,13 @@
             <div class="subtitle">일일 판매 한도 조회</div>
         </div>
 
+        <div class="tab-nav">
+            <button id="tabbtn-sales" class="tab-btn active" onclick="showTab('sales')">판매 한도</button>
+            <button id="tabbtn-attendance" class="tab-btn" onclick="showTab('attendance')">출퇴근</button>
+            <button id="tabbtn-admin" class="tab-btn" onclick="showTab('admin')">관리자</button>
+        </div>
+
+        <div id="tab-sales">
         <label class="input-label" for="user-code-input">유저 고유번호 (테스트: 873)</label>
         <div class="search-group">
             <input type="text" id="user-code-input" placeholder="유저 고유번호를 입력하세요" onkeyup="if(event.key==='Enter') checkUserLimit()" autofocus>
@@ -252,6 +280,53 @@
             </div>
             <div id="maxed-user-list" class="maxed-list">
                 <span class="maxed-empty">불러오는 중...</span>
+            </div>
+        </div>
+
+        </div><!-- /tab-sales -->
+
+        <!-- 출퇴근 -->
+        <div id="tab-attendance" class="hidden">
+            <label class="input-label" for="att-user-input">유저 고유번호</label>
+            <div class="search-group">
+                <input type="text" id="att-user-input" placeholder="유저 고유번호를 입력하세요" onkeyup="if(event.key==='Enter') loadMyAttendance()">
+                <button class="btn-primary" onclick="loadMyAttendance()">조회</button>
+            </div>
+            <div class="att-actions">
+                <button id="btn-in" class="btn-in" onclick="clockIn()" disabled>출근</button>
+                <button id="btn-out" class="btn-out" onclick="clockOut()" disabled>퇴근</button>
+            </div>
+            <div id="att-today" class="att-today hidden"></div>
+            <div id="att-history-wrap" class="hidden">
+                <table>
+                    <thead><tr><th>날짜</th><th>출근</th><th>퇴근</th><th>근무시간</th></tr></thead>
+                    <tbody id="att-history"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 관리자 -->
+        <div id="tab-admin" class="hidden">
+            <div id="admin-lock">
+                <label class="input-label" for="admin-pin">관리자 PIN</label>
+                <div class="search-group">
+                    <input type="password" id="admin-pin" placeholder="PIN 입력" onkeyup="if(event.key==='Enter') adminLogin()">
+                    <button class="btn-primary" onclick="adminLogin()">확인</button>
+                </div>
+            </div>
+            <div id="admin-panel" class="hidden">
+                <div class="filter-row">
+                    <input type="date" id="adm-from"><span>~</span><input type="date" id="adm-to">
+                    <input type="text" id="adm-user" placeholder="유저번호 (선택)">
+                    <button class="btn-primary" onclick="loadAdminAttendance()">조회</button>
+                    <button class="btn-undo" onclick="exportCSV()">CSV</button>
+                    <button class="btn-undo" onclick="adminLogout()">잠금</button>
+                </div>
+                <div id="adm-summary" class="chip-row"></div>
+                <table>
+                    <thead><tr><th>날짜</th><th>유저번호</th><th>출근</th><th>퇴근</th><th>근무시간</th><th>상태</th><th>관리</th></tr></thead>
+                    <tbody id="adm-tbody"></tbody>
+                </table>
             </div>
         </div>
 
@@ -483,6 +558,176 @@
             }
             await checkUserLimit();
             loadMaxedUsers(); // 복구 직후 리스트에서 자동 제외되도록 즉시 갱신
+        }
+
+        // ===================== 출퇴근 / 관리자 =====================
+        const ADMIN_PIN = '0000'; // ← 반드시 본인이 정한 값으로 변경하세요
+        const pad = n => String(n).padStart(2, '0');
+        let adminRows = [];
+
+        function showTab(name) {
+            ['sales', 'attendance', 'admin'].forEach(t => {
+                document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+                document.getElementById('tabbtn-' + t).classList.toggle('active', t === name);
+            });
+        }
+        function fmtTime(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+        function fmtDur(a, b) {
+            if (!a) return '-';
+            const m = Math.max(0, Math.floor(((b ? new Date(b) : new Date()) - new Date(a)) / 60000));
+            return `${Math.floor(m / 60)}시간 ${m % 60}분`;
+        }
+        async function api(path, method = 'GET', body) {
+            const res = await fetch(`${BASE_URL}/${path}`, {
+                method,
+                headers: { ...HEADERS, 'Prefer': 'return=representation' },
+                body: body ? JSON.stringify(body) : undefined
+            });
+            if (!res.ok) throw new Error(await res.text());
+            return res.json();
+        }
+
+        // ---- 직원용 ----
+        function attCode() { return document.getElementById('att-user-input').value.trim(); }
+
+        async function loadMyAttendance() {
+            const code = attCode();
+            if (!code) return alert('유저 고유번호를 입력해주세요.');
+            try {
+                const rows = await api(`attendance?select=*&user_code=eq.${encodeURIComponent(code)}&order=work_date.desc,check_in.desc&limit=7`);
+                const t = rows.find(r => r.work_date === getTodayStr());
+                document.getElementById('btn-in').disabled = !!t;
+                document.getElementById('btn-out').disabled = !rows.some(r => !r.check_out);
+                const box = document.getElementById('att-today');
+                box.classList.remove('hidden');
+                box.innerHTML = t
+                    ? `오늘 출근 <b>${fmtTime(t.check_in)}</b> · 퇴근 <b>${fmtTime(t.check_out)}</b> · 근무 <b>${fmtDur(t.check_in, t.check_out)}</b>`
+                    : '오늘 출근 기록이 없습니다.';
+                document.getElementById('att-history-wrap').classList.remove('hidden');
+                document.getElementById('att-history').innerHTML = rows.map(r =>
+                    `<tr><td>${r.work_date}</td><td>${fmtTime(r.check_in)}</td><td>${r.check_out ? fmtTime(r.check_out) : '<span class="warn">미처리</span>'}</td><td>${r.check_out ? fmtDur(r.check_in, r.check_out) : '-'}</td></tr>`
+                ).join('');
+            } catch (e) { alert('조회 오류: ' + e.message); }
+        }
+
+        async function clockIn() {
+            const code = attCode();
+            if (!code) return;
+            try {
+                await api('attendance', 'POST', { user_code: code, work_date: getTodayStr() });
+            } catch (e) {
+                return alert(e.message.includes('23505') ? '이미 오늘 출근 처리되었습니다.' : '출근 오류: ' + e.message);
+            }
+            loadMyAttendance();
+        }
+
+        async function clockOut() {
+            const code = attCode();
+            if (!code) return;
+            try {
+                // 자정을 넘겨 일한 경우도 처리되도록, 날짜와 무관하게 가장 최근 미퇴근 기록을 찾음
+                const open = await api(`attendance?select=id&user_code=eq.${encodeURIComponent(code)}&check_out=is.null&order=work_date.desc&limit=1`);
+                if (!open.length) return alert('퇴근 처리할 출근 기록이 없습니다.');
+                await api(`attendance?id=eq.${open[0].id}`, 'PATCH', { check_out: new Date().toISOString() });
+            } catch (e) { return alert('퇴근 오류: ' + e.message); }
+            loadMyAttendance();
+        }
+
+        // ---- 관리자용 ----
+        function adminLogin() {
+            const pinEl = document.getElementById('admin-pin');
+            if (pinEl.value !== ADMIN_PIN) return alert('PIN이 올바르지 않습니다.');
+            pinEl.value = '';
+            document.getElementById('admin-lock').classList.add('hidden');
+            document.getElementById('admin-panel').classList.remove('hidden');
+            const t = getTodayStr();
+            if (!document.getElementById('adm-from').value) document.getElementById('adm-from').value = t;
+            if (!document.getElementById('adm-to').value) document.getElementById('adm-to').value = t;
+            loadAdminAttendance();
+        }
+        function adminLogout() {
+            adminRows = [];
+            document.getElementById('adm-tbody').innerHTML = '';
+            document.getElementById('admin-panel').classList.add('hidden');
+            document.getElementById('admin-lock').classList.remove('hidden');
+        }
+
+        async function loadAdminAttendance() {
+            const from = document.getElementById('adm-from').value;
+            const to = document.getElementById('adm-to').value;
+            const user = document.getElementById('adm-user').value.trim();
+            if (!from || !to) return alert('기간을 선택해주세요.');
+            let q = `attendance?select=*&work_date=gte.${from}&work_date=lte.${to}&order=work_date.desc,check_in.asc`;
+            if (user) q += `&user_code=eq.${encodeURIComponent(user)}`;
+            try {
+                adminRows = await api(q);
+                renderAdmin();
+            } catch (e) { alert('관리자 조회 오류: ' + e.message); }
+        }
+
+        function renderAdmin() {
+            const today = getTodayStr();
+            const working = adminRows.filter(r => !r.check_out && r.work_date === today).length;
+            const missed = adminRows.filter(r => !r.check_out && r.work_date !== today).length;
+            const done = adminRows.filter(r => r.check_out).length;
+            document.getElementById('adm-summary').innerHTML =
+                `<span class="chip">총 ${adminRows.length}건</span><span class="chip">근무중 ${working}</span><span class="chip">퇴근 완료 ${done}</span><span class="chip">퇴근 미처리 ${missed}</span>`;
+
+            document.getElementById('adm-tbody').innerHTML = adminRows.length ? adminRows.map(r => {
+                const status = r.check_out ? '퇴근'
+                    : (r.work_date === today ? '<span class="working">근무중</span>' : '<span class="warn">퇴근 미처리</span>');
+                return `<tr>
+                    <td>${r.work_date}</td>
+                    <td style="font-weight:600">${escapeHTML(r.user_code)}</td>
+                    <td>${fmtTime(r.check_in)}</td>
+                    <td>${fmtTime(r.check_out)}</td>
+                    <td>${r.check_out ? fmtDur(r.check_in, r.check_out) : '-'}</td>
+                    <td>${status}</td>
+                    <td><div class="action-group">
+                        ${r.check_out ? '' : `<button class="btn-sell" onclick="adminSetOut(${r.id})">퇴근 처리</button>`}
+                        <button class="btn-undo" onclick="adminDelete(${r.id})">삭제</button>
+                    </div></td>
+                </tr>`;
+            }).join('') : '<tr><td colspan="7" class="maxed-empty">해당 기간의 기록이 없습니다.</td></tr>';
+        }
+
+        async function adminSetOut(id) {
+            const r = adminRows.find(x => x.id === id);
+            if (!r) return;
+            const v = prompt('퇴근 시각을 HH:MM 형식으로 입력하세요 (비워두면 현재 시각)', '');
+            if (v === null) return;
+            let out = new Date();
+            if (v.trim()) {
+                const m = v.trim().match(/^(\d{1,2}):(\d{2})$/);
+                if (!m) return alert('형식이 올바르지 않습니다. 예) 18:30');
+                out = new Date(`${r.work_date}T${pad(m[1])}:${m[2]}:00`);
+                if (out < new Date(r.check_in)) out.setDate(out.getDate() + 1);
+            }
+            try { await api(`attendance?id=eq.${id}`, 'PATCH', { check_out: out.toISOString() }); }
+            catch (e) { alert('처리 오류: ' + e.message); }
+            loadAdminAttendance();
+        }
+
+        async function adminDelete(id) {
+            if (!confirm('이 출퇴근 기록을 삭제할까요?')) return;
+            try { await api(`attendance?id=eq.${id}`, 'DELETE'); }
+            catch (e) { alert('삭제 오류: ' + e.message); }
+            loadAdminAttendance();
+        }
+
+        function exportCSV() {
+            if (!adminRows.length) return alert('내보낼 데이터가 없습니다.');
+            const q = v => `"${String(v).replace(/"/g, '""')}"`;
+            const lines = ['날짜,유저번호,출근,퇴근,근무시간'].concat(adminRows.map(r =>
+                [r.work_date, r.user_code, fmtTime(r.check_in), fmtTime(r.check_out), r.check_out ? fmtDur(r.check_in, r.check_out) : '-'].map(q).join(',')));
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+            a.download = `attendance_${document.getElementById('adm-from').value}_${document.getElementById('adm-to').value}.csv`;
+            a.click();
         }
     </script>
 </body>
