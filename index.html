@@ -27,7 +27,7 @@
             border-radius: 16px;
             padding: 40px 35px;
             width: 100%;
-            max-width: 680px;
+            max-width: 740px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
         }
         .header { text-align: center; margin-bottom: 32px; }
@@ -86,6 +86,11 @@
             border-radius: 6px;
             font-weight: bold;
         }
+        .clock-badge {
+            font-size: 13px;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th {
             background: #1c2331;
@@ -105,12 +110,17 @@
         }
         .sold-out { color: #f87171; font-weight: 700; }
         .available { color: #34d399; font-weight: 700; }
+        .action-group {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
         .btn-sell {
             background: #263147;
             color: #e2e8f0;
             border: 1px solid #3b4a6b;
             border-radius: 6px;
-            padding: 7px 14px;
+            padding: 7px 12px;
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
@@ -118,6 +128,21 @@
         }
         .btn-sell:hover:not(:disabled) { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
         .btn-sell:disabled { background: #181e29; color: #475569; border-color: #222a38; cursor: not-allowed; }
+        
+        .btn-sell-all {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            border-radius: 6px;
+            padding: 7px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-sell-all:hover:not(:disabled) { background: #ef4444; color: #ffffff; border-color: #ef4444; }
+        .btn-sell-all:disabled { background: #181e29; color: #475569; border-color: #222a38; cursor: not-allowed; }
+        
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
     </style>
@@ -139,7 +164,7 @@
         <div id="result-area" class="hidden">
             <div class="result-header">
                 <span>대상 유저: <span id="display-user" class="user-badge"></span></span>
-                <span id="display-date" style="font-size: 13px; color: #64748b;"></span>
+                <span id="live-clock" class="clock-badge"></span>
             </div>
             <table>
                 <thead>
@@ -177,6 +202,23 @@
             }[tag]));
         }
 
+        // 실시간 초 단위 시계 업데이트
+        function updateClock() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) {
+                clockEl.innerText = `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss} 기준`;
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
         async function checkUserLimit() {
             const client = getClient();
             if (!client) return alert('라이브러리 로딩 중입니다. 잠시 후 다시 눌러주세요.');
@@ -199,13 +241,13 @@
                 .eq('user_code', userCode)
                 .eq('sale_date', today);
 
-            renderTable(userCode, today, products, logs || []);
+            renderTable(userCode, products, logs || []);
         }
 
-        function renderTable(userCode, today, products, logs) {
+        function renderTable(userCode, products, logs) {
             document.getElementById('result-area').classList.remove('hidden');
             document.getElementById('display-user').innerText = escapeHTML(userCode);
-            document.getElementById('display-date').innerText = `${today} 기준`;
+            updateClock();
             
             const tbody = document.getElementById('result-tbody');
             tbody.innerHTML = '';
@@ -220,38 +262,5 @@
                 const statusText = remaining === 0 ? '한도 초과 (0개)' : `${remaining}개 가능`;
                 const btnDisabled = remaining === 0 ? 'disabled' : '';
 
-                tbody.innerHTML += `
-                    <tr>
-                        <td style="font-weight: 600;">${escapeHTML(prod.name)}</td>
-                        <td>${prod.daily_limit}개</td>
-                        <td>${boughtToday}개</td>
-                        <td class="${statusClass}">${statusText}</td>
-                        <td>
-                            <button class="btn-sell" ${btnDisabled} onclick="recordSale(this, '${prod.id}')">
-                                1개 판매 차감
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            });
-        }
-
-        async function recordSale(btn, productId) {
-            const client = getClient();
-            btn.disabled = true; // 중복 클릭 방지
-
-            const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-            const { error } = await client.from('sales_log').insert([
-                { user_code: currentUserCode, product_id: productId, quantity: 1, sale_date: today }
-            ]);
-
-            if (error) {
-                alert('판매 기록 오류: ' + error.message);
-                btn.disabled = false;
-            } else {
-                checkUserLimit();
-            }
-        }
-    </script>
-</body>
-</html>
+                // 일일 한도가 2개 이상인 품목(슈퍼패키지, 식품패키지)에만 빨간색 전체 판매 차감 버튼 추가
+                const sellAllButton = prod.daily_limit > 1 
