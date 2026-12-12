@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>사내 인트라넷 - 일일 판매 한도 관리</title>
-    <script src="https://jsdelivr.net"></script>
+    <script src="https://unpkg.com"></script>
     <style>
         body { font-family: 'Malgun Gothic', sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; background: #f9f9f9; }
         .box { background: white; border: 1px solid #ddd; padding: 25px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
@@ -59,9 +59,9 @@
     </div>
 
     <script>
-        const SUPABASE_URL = 'https://supabase.co';
+        const SUPABASE_URL = 'https://' + 'jllzpzkxdnfibofjqtgy' + '.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_HW_u5Ob5tWOJ0lAh_gZFMg_WkV0jqD-';
-        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         let currentUserCode = '';
 
