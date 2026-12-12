@@ -4,11 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>무명트라넷 - 일일 판매 한도 관리</title>
-    <script>
-        const s = document.createElement('script');
-        s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
-        document.head.appendChild(s);
-    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -275,7 +271,7 @@
     </div>
 
     <script>
-        const SUPABASE_URL = 'https://' + 'jllzpzkxdnfibofjqtgy' + '.supabase.co';
+        const SUPABASE_URL = 'https://jllzpzkxdnfibofjqtgy.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_HW_u5Ob5tWOJ0lAh_gZFMg_WkV0jqD-';
         let supabaseClient = null;
         let currentUserCode = '';
@@ -437,40 +433,61 @@
             if (!client) return;
 
             const targetDate = document.getElementById('stats-date-input').value || getTodayStr();
-            const { data: products } = await client.from('products').select('').order('id');
-const { data: logs } = await client
-.from('sales_log')
-.select('')
-.eq('sale_date', targetDate)
-.order('id', { ascending: false });
-const safeLogs = logs || [];
-const prodMap = {};
-(products || []).forEach(p => prodMap[p.id] = p.name);
-const summaryEl = document.getElementById('stats-summary');
-summaryEl.innerHTML = '';
-(products || []).forEach(p => {
-const totalSold = safeLogs
-.filter(l => l.product_id === p.id)
-.reduce((sum, l) => sum + l.quantity, 0);
-summaryEl.innerHTML += <div class="stat-box"> <div class="stat-name">${escapeHTML(p.name)}</div> <div class="stat-val">${totalSold}개</div> </div>;
-});
-document.getElementById('stats-total-count').innerText = 총 ${safeLogs.length}건;
-const tbody = document.getElementById('stats-tbody');
-tbody.innerHTML = '';
-if (safeLogs.length === 0) {
-tbody.innerHTML = <tr><td colspan="5" style="color: #64748b; padding: 24px;">해당 날짜의 판매 기록이 없습니다.</td></tr>;
-return;
-}
-safeLogs.forEach(log => {
-tbody.innerHTML += `
-#${log.id}
-${escapeHTML(log.user_code)}${escapeHTML(prodMap[log.product_id] || log.product_id)}${log.quantity}개기록 삭제`;
-});
-}
-async function deleteLogById(logId) {
-const client = getClient();
-const { error } = await client.from('sales_log').delete().eq('id', logId);
-if (error) alert('삭제 오류: ' + error.message);
-else loadDailyStats();
-}
+            const { data: products } = await client.from('products').select('*').order('id');
+            const { data: logs } = await client
+                .from('sales_log')
+                .select('*')
+                .eq('sale_date', targetDate)
+                .order('id', { ascending: false });
 
+            const safeLogs = logs || [];
+            const prodMap = {};
+            (products || []).forEach(p => prodMap[p.id] = p.name);
+
+            const summaryEl = document.getElementById('stats-summary');
+            summaryEl.innerHTML = '';
+            (products || []).forEach(p => {
+                const totalSold = safeLogs
+                    .filter(l => l.product_id === p.id)
+                    .reduce((sum, l) => sum + l.quantity, 0);
+                summaryEl.innerHTML += `
+                    <div class="stat-box">
+                        <div class="stat-name">${escapeHTML(p.name)}</div>
+                        <div class="stat-val">${totalSold}개</div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('stats-total-count').innerText = `총 ${safeLogs.length}건`;
+            const tbody = document.getElementById('stats-tbody');
+            tbody.innerHTML = '';
+
+            if (safeLogs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="color: #64748b; padding: 24px;">해당 날짜의 판매 기록이 없습니다.</td></tr>`;
+                return;
+            }
+
+            safeLogs.forEach(log => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="color: #64748b;">#${log.id}</td>
+                        <td style="font-weight: 700; color: #38bdf8;">${escapeHTML(log.user_code)}</td>
+                        <td>${escapeHTML(prodMap[log.product_id] || log.product_id)}</td>
+                        <td>${log.quantity}개</td>
+                        <td>
+                            <button class="btn-undo" onclick="deleteLogById(${log.id})">기록 삭제</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function deleteLogById(logId) {
+            const client = getClient();
+            const { error } = await client.from('sales_log').delete().eq('id', logId);
+            if (error) alert('삭제 오류: ' + error.message);
+            else loadDailyStats();
+        }
+    </script>
+</body>
+</html>
