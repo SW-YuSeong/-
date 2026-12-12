@@ -342,6 +342,10 @@
 
         <!-- 관리자 -->
         <div id="tab-admin" class="hidden">
+            <div class="tab-nav" style="margin-bottom:18px">
+                <button id="sub-att" class="tab-btn active" onclick="admSub('att')">출퇴근 기록</button>
+                <button id="sub-acc" class="tab-btn" onclick="admSub('acc')">계정 관리<span id="pending-badge" class="hidden" style="background:#ef4444;color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;margin-left:6px"></span></button>
+            </div>
             <div id="admin-panel">
                 <div class="filter-row">
                     <input type="date" id="adm-from"><span>~</span><input type="date" id="adm-to">
@@ -354,6 +358,16 @@
                 <table>
                     <thead><tr><th>날짜</th><th>유저번호</th><th>출근</th><th>퇴근</th><th>근무시간</th><th>상태</th><th>관리</th></tr></thead>
                     <tbody id="adm-tbody"></tbody>
+                </table>
+            </div>
+            <div id="accounts-panel" class="hidden">
+                <div class="filter-row">
+                    <button class="btn-primary" onclick="loadAccounts()">새로고침</button>
+                    <span style="font-size:12px">승인 대기 계정이 맨 위에 표시됩니다.</span>
+                </div>
+                <table>
+                    <thead><tr><th>고유번호</th><th>권한</th><th>상태</th><th>관리</th></tr></thead>
+                    <tbody id="acc-tbody"></tbody>
                 </table>
             </div>
         </div>
@@ -751,7 +765,9 @@
             BAD_PASSWORD: '비밀번호가 올바르지 않습니다.',
             SHORT_PASSWORD: '비밀번호는 4자 이상이어야 합니다.',
             BAD_CODE: '고유번호는 숫자만 입력해주세요.',
-            EXISTS: '이미 등록된 고유번호입니다.'
+            EXISTS: '이미 등록된 고유번호입니다.',
+            FORBIDDEN: '관리자만 사용할 수 있는 기능입니다.',
+            SELF: '본인 계정에는 사용할 수 없는 작업입니다.'
         };
         function authMsg(e) {
             const k = Object.keys(AUTH_ERR).find(k => e.message.includes(k));
@@ -827,6 +843,7 @@
             _showTab('sales');
             loadMaxedUsers();
             loadMyAttendance();
+            if (r.role === 'admin') loadAccounts(true);
         }
 
         async function logout() {
@@ -844,6 +861,81 @@
                 if (!$('adm-to').value) $('adm-to').value = t;
                 loadAdminAttendance();
             }
+        }
+
+        // ===================== 계정 관리 (관리자 전용) =====================
+        let accRows = [];
+
+        function admSub(w) {
+            $('admin-panel').classList.toggle('hidden', w !== 'att');
+            $('accounts-panel').classList.toggle('hidden', w !== 'acc');
+            $('sub-att').classList.toggle('active', w === 'att');
+            $('sub-acc').classList.toggle('active', w === 'acc');
+            if (w === 'acc') loadAccounts();
+        }
+
+        async function loadAccounts(quiet = false) {
+            try {
+                accRows = await rpc('staff_list', { p_code: me.user_code, p_token: me.token }) || [];
+                renderAccounts();
+            } catch (e) { if (!quiet) alert('계정 조회 오류: ' + authMsg(e)); }
+        }
+
+        function renderAccounts() {
+            const pending = accRows.filter(r => !r.approved).length;
+            $('pending-badge').innerText = pending;
+            $('pending-badge').classList.toggle('hidden', !pending);
+            $('tabbtn-admin').innerText = pending ? `관리자 (${pending})` : '관리자';
+
+            $('acc-tbody').innerHTML = accRows.length ? accRows.map((r, i) => {
+                const self = r.user_code === me.user_code;
+                const status = !r.approved ? '<span class="warn">승인 대기</span>'
+                    : (r.has_pw ? '승인됨' : '<span class="working">비밀번호 미설정</span>');
+                let btns;
+                if (!r.approved) {
+                    btns = `<button class="btn-sell" onclick="accAct(${i},'approve')">승인</button>
+                            <button class="btn-undo" onclick="accAct(${i},'delete')">거절</button>`;
+                } else if (self) {
+                    btns = `<button class="btn-sell" onclick="accAct(${i},'reset_pw')">비밀번호 변경</button>`;
+                } else {
+                    btns = `<button class="btn-sell" onclick="accAct(${i},'set_role')">${r.role === 'admin' ? '직원으로 변경' : '관리자로 변경'}</button>
+                            <button class="btn-sell" onclick="accAct(${i},'reset_pw')">비밀번호 초기화</button>
+                            <button class="btn-undo" onclick="accAct(${i},'unapprove')">승인 해제</button>
+                            <button class="btn-undo" onclick="accAct(${i},'delete')">삭제</button>`;
+                }
+                return `<tr${!r.approved ? ' style="background:rgba(251,191,36,.06)"' : ''}>
+                    <td style="font-weight:600">${escapeHTML(r.user_code)}${self ? ' <span class="chip">나</span>' : ''}</td>
+                    <td>${r.role === 'admin' ? '관리자' : '직원'}</td>
+                    <td>${status}</td>
+                    <td><div class="action-group">${btns}</div></td>
+                </tr>`;
+            }).join('') : '<tr><td colspan="4" class="maxed-empty">등록된 계정이 없습니다.</td></tr>';
+        }
+
+        async function accAct(i, action) {
+            const r = accRows[i];
+            if (!r) return;
+            const name = r.user_code;
+            let pw = null, role = null;
+            if (action === 'delete' && !confirm(`${name} 계정을 삭제할까요?\n(출퇴근 기록은 유지됩니다)`)) return;
+            if (action === 'unapprove' && !confirm(`${name} 계정의 승인을 해제할까요?\n로그인이 차단됩니다.`)) return;
+            if (action === 'set_role') {
+                role = r.role === 'admin' ? 'staff' : 'admin';
+                const m = role === 'admin'
+                    ? `${name}에게 관리자 권한을 부여할까요?\n계정 승인/삭제와 전체 출퇴근 기록 조회가 가능해집니다.`
+                    : `${name}의 관리자 권한을 해제할까요?`;
+                if (!confirm(m)) return;
+            }
+            if (action === 'reset_pw') {
+                pw = prompt(`${name} 계정의 새 비밀번호를 입력하세요 (4자 이상)`);
+                if (pw === null) return;
+                if (pw.length < 4) return alert('비밀번호는 4자 이상이어야 합니다.');
+            }
+            try {
+                await rpc('staff_admin_action', { p_code: me.user_code, p_token: me.token, p_target: name, p_action: action, p_role: role, p_pw: pw });
+                if (action === 'reset_pw') alert('비밀번호가 변경되었습니다.' + (name === me.user_code ? '' : ' 해당 직원에게 새 비밀번호를 전달하세요.'));
+            } catch (e) { alert('처리 오류: ' + authMsg(e)); }
+            loadAccounts();
         }
     </script>
 </body>
