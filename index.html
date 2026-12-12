@@ -1,1 +1,171 @@
-<h1>사내 인트라넷 준비 중</h1>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사내 인트라넷 - 일일 판매 한도 관리</title>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; background: #f9f9f9; }
+        .box { background: white; border: 1px solid #ddd; padding: 25px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        input { padding: 10px; margin: 5px 0; border: 1px solid #ccc; border-radius: 5px; width: 220px; }
+        button { padding: 10px 16px; cursor: pointer; background: #0056b3; color: white; border: none; border-radius: 5px; font-weight: bold; }
+        button:hover { background: #004494; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-sell { background: #28a745; padding: 6px 12px; font-size: 13px; }
+        .btn-sell:hover { background: #218838; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background-color: #f1f3f5; }
+        .sold-out { color: #dc3545; font-weight: bold; }
+        .available { color: #28a745; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login-section" class="box">
+        <h2>🔒 사내 인트라넷 로그인</h2>
+        <p><input type="email" id="login-email" placeholder="직원 이메일 (예: admin@company.com)"></p>
+        <p><input type="password" id="login-pw" placeholder="비밀번호" onkeyup="if(event.key==='Enter') login()"></p>
+        <button onclick="login()">로그인</button>
+    </div>
+
+    <div id="main-section" class="box hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2>📦 일일 판매 제한 조회</h2>
+            <button onclick="logout()" style="background: #6c757d;">로그아웃</button>
+        </div>
+        
+        <p style="color: #555; font-size: 14px;">유저 고유번호를 입력하세요 (테스트 번호: <b>U1001</b>)</p>
+        <input type="text" id="user-code-input" placeholder="유저 고유번호 입력 후 엔터" onkeyup="if(event.key==='Enter') checkUserLimit()">
+        <button onclick="checkUserLimit()">조회</button>
+
+        <div id="result-area" class="hidden">
+            <h3 id="result-title" style="margin-top: 25px;"></h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>품목명</th>
+                        <th>일일 한도</th>
+                        <th>금일 구매</th>
+                        <th>잔여 가능</th>
+                        <th>판매 처리</th>
+                    </tr>
+                </thead>
+                <tbody id="result-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_HW_u5Ob5tWOJ0lAh_gZFMg_WkV0jqD-';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentUserCode = '';
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        window.onload = async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session) showMainScreen();
+        };
+
+        async function login() {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-pw').value.trim();
+            if (!email || !password) return alert('이메일과 비밀번호를 입력하세요.');
+
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                alert('로그인 실패: 아이디 또는 비밀번호를 확인하세요.');
+            } else {
+                showMainScreen();
+            }
+        }
+
+        function showMainScreen() {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('main-section').classList.remove('hidden');
+            document.getElementById('user-code-input').focus();
+        }
+
+        async function logout() {
+            await supabaseClient.auth.signOut();
+            location.reload();
+        }
+
+        async function checkUserLimit() {
+            const userCode = document.getElementById('user-code-input').value.trim();
+            if (!userCode) return alert('유저 고유번호를 입력해주세요.');
+            currentUserCode = userCode;
+
+            const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+            const { data: products, error: prodErr } = await supabaseClient.from('products').select('*').order('id');
+            if (prodErr) return alert('데이터 조회 권한이 없습니다. 다시 로그인해주세요.');
+
+            const { data: logs } = await supabaseClient
+                .from('sales_log')
+                .select('*')
+                .eq('user_code', userCode)
+                .eq('sale_date', today);
+
+            renderTable(userCode, today, products, logs || []);
+        }
+
+        function renderTable(userCode, today, products, logs) {
+            document.getElementById('result-area').classList.remove('hidden');
+            document.getElementById('result-title').innerText = `[${escapeHTML(userCode)}] 님의 ${today} 기준 잔여 한도`;
+            
+            const tbody = document.getElementById('result-tbody');
+            tbody.innerHTML = '';
+
+            products.forEach(prod => {
+                const boughtToday = logs
+                    .filter(l => l.product_id === prod.id)
+                    .reduce((sum, l) => sum + l.quantity, 0);
+                const remaining = Math.max(0, prod.daily_limit - boughtToday);
+
+                const statusClass = remaining === 0 ? 'sold-out' : 'available';
+                const statusText = remaining === 0 ? '한도 초과 (0개)' : `${remaining}개 가능`;
+                const btnDisabled = remaining === 0 ? 'disabled' : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${escapeHTML(prod.name)}</td>
+                        <td>${prod.daily_limit}개</td>
+                        <td>${boughtToday}개</td>
+                        <td class="${statusClass}">${statusText}</td>
+                        <td>
+                            <button class="btn-sell" ${btnDisabled} onclick="recordSale('${prod.id}', '${escapeHTML(prod.name)}')">
+                                1개 판매 차감
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function recordSale(productId, productName) {
+            if (!confirm(`[${currentUserCode}] 유저에게 '${productName}' 1개를 판매 처리할까요?`)) return;
+
+            const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            const { error } = await supabaseClient.from('sales_log').insert([
+                { user_code: currentUserCode, product_id: productId, quantity: 1, sale_date: today }
+            ]);
+
+            if (error) {
+                alert('판매 기록 중 오류가 발생했습니다.');
+            } else {
+                checkUserLimit();
+            }
+        }
+    </script>
+</body>
+</html>
