@@ -251,7 +251,7 @@
         <div class="login-card">
             <div class="header" style="margin-bottom:0">
                 <div class="logo-text">무명트라넷</div>
-                <div class="subtitle" style="font-size:13px;font-weight:500">내부 직원 전용</div>
+                <div class="subtitle" style="font-size:13px;font-weight:500">내부 팩션원 전용</div>
             </div>
             <div class="login-tabs">
                 <button id="lt-login" class="login-tab active" onclick="setLoginMode('login')">로그인</button>
@@ -259,6 +259,10 @@
             </div>
             <label class="input-label" for="lg-code">고유번호</label>
             <input type="text" id="lg-code" inputmode="numeric" placeholder="인게임 고유번호(숫자)" autocomplete="username">
+            <div id="lg-nick-wrap" class="hidden">
+                <label class="input-label" for="lg-nick">닉네임</label>
+                <input type="text" id="lg-nick" maxlength="12" placeholder="2~12자 (순위에 표시됩니다)" autocomplete="off">
+            </div>
             <label class="input-label" for="lg-pw">비밀번호</label>
             <input type="password" id="lg-pw" placeholder="4자 이상" autocomplete="current-password" onkeyup="if(event.key==='Enter') submitLogin()">
             <div id="lg-msg" class="login-msg"></div>
@@ -276,6 +280,7 @@
         <div class="tab-nav">
             <button id="tabbtn-sales" class="tab-btn active" onclick="showTab('sales')">판매 한도</button>
             <button id="tabbtn-attendance" class="tab-btn" onclick="showTab('attendance')">출퇴근</button>
+            <button id="tabbtn-ranking" class="tab-btn" onclick="showTab('ranking')">순위</button>
             <button id="tabbtn-admin" class="tab-btn hidden" onclick="showTab('admin')">관리자</button>
             <span id="who" style="margin-left:auto;align-self:center;font-size:13px;color:#94a3b8"></span>
             <button class="tab-btn" onclick="logout()" style="padding:10px 12px;font-weight:600">로그아웃</button>
@@ -340,6 +345,20 @@
             </div>
         </div>
 
+        <!-- 순위 -->
+        <div id="tab-ranking" class="hidden">
+            <div class="tab-nav" style="margin-bottom:14px">
+                <button id="rk-today" class="tab-btn active" onclick="loadRanking('today')">오늘</button>
+                <button id="rk-week" class="tab-btn" onclick="loadRanking('week')">이번 주</button>
+                <button id="rk-month" class="tab-btn" onclick="loadRanking('month')">이번 달</button>
+            </div>
+            <div id="rk-range" style="font-size:12px;color:#64748b;margin-bottom:12px"></div>
+            <table>
+                <thead><tr><th>순위</th><th>닉네임</th><th>총 근무시간</th><th>출근 일수</th><th>상태</th></tr></thead>
+                <tbody id="rk-tbody"></tbody>
+            </table>
+        </div>
+
         <!-- 관리자 -->
         <div id="tab-admin" class="hidden">
             <div class="tab-nav" style="margin-bottom:18px">
@@ -366,7 +385,7 @@
                     <span style="font-size:12px">승인 대기 계정이 맨 위에 표시됩니다.</span>
                 </div>
                 <table>
-                    <thead><tr><th>고유번호</th><th>권한</th><th>상태</th><th>관리</th></tr></thead>
+                    <thead><tr><th>고유번호</th><th>닉네임</th><th>권한</th><th>상태</th><th>관리</th></tr></thead>
                     <tbody id="acc-tbody"></tbody>
                 </table>
             </div>
@@ -607,7 +626,7 @@
         let adminRows = [];
 
         function _showTab(name) {
-            ['sales', 'attendance', 'admin'].forEach(t => {
+            ['sales', 'attendance', 'ranking', 'admin'].forEach(t => {
                 document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
                 document.getElementById('tabbtn-' + t).classList.toggle('active', t === name);
             });
@@ -632,25 +651,37 @@
             return res.json();
         }
 
-        // ---- 직원용 ----
+        // ---- 팩션원용 ----
         function attCode() { return document.getElementById('att-user-input').value.trim(); }
+
+        const DAY_MS = 24 * 3600 * 1000;
+        const isOpen = r => !r.check_out && (Date.now() - new Date(r.check_in)) < DAY_MS;
+        const fmtMs = ms => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
+        const openSince = () => encodeURIComponent(new Date(Date.now() - DAY_MS).toISOString());
 
         async function loadMyAttendance() {
             const code = attCode();
             if (!code) return alert('유저 고유번호를 입력해주세요.');
             try {
-                const rows = await api(`attendance?select=*&user_code=eq.${encodeURIComponent(code)}&order=work_date.desc,check_in.desc&limit=7`);
-                const t = rows.find(r => r.work_date === getTodayStr());
-                document.getElementById('btn-in').disabled = !!t;
-                document.getElementById('btn-out').disabled = !rows.some(r => !r.check_out);
+                const rows = await api(`attendance?select=*&user_code=eq.${encodeURIComponent(code)}&order=check_in.desc&limit=40`);
+                const open = rows.find(isOpen);
+                const todayRows = rows.filter(r => r.work_date === getTodayStr());
+                const totalMs = todayRows.reduce((sum, r) => {
+                    const end = r.check_out ? new Date(r.check_out) : (isOpen(r) ? new Date() : new Date(r.check_in));
+                    return sum + Math.max(0, end - new Date(r.check_in));
+                }, 0);
+                document.getElementById('btn-in').disabled = !!open;      // 근무중이 아니면 언제든 다시 출근 가능
+                document.getElementById('btn-out').disabled = !open;
                 const box = document.getElementById('att-today');
                 box.classList.remove('hidden');
-                box.innerHTML = t
-                    ? `오늘 출근 <b>${fmtTime(t.check_in)}</b> · 퇴근 <b>${fmtTime(t.check_out)}</b> · 근무 <b>${fmtDur(t.check_in, t.check_out)}</b>`
-                    : '오늘 출근 기록이 없습니다.';
+                box.innerHTML = open
+                    ? `현재 <b class="working">근무중</b> · 출근 <b>${fmtTime(open.check_in)}</b> · 오늘 누적 <b>${fmtMs(totalMs)}</b>`
+                    : (todayRows.length
+                        ? `현재 <b>퇴근</b> 상태 · 오늘 ${todayRows.length}회 출근 · 누적 <b>${fmtMs(totalMs)}</b>`
+                        : '오늘 출근 기록이 없습니다.');
                 document.getElementById('att-history-wrap').classList.remove('hidden');
                 document.getElementById('att-history').innerHTML = rows.map(r =>
-                    `<tr><td>${r.work_date}</td><td>${fmtTime(r.check_in)}</td><td>${r.check_out ? fmtTime(r.check_out) : '<span class="warn">미처리</span>'}</td><td>${r.check_out ? fmtDur(r.check_in, r.check_out) : '-'}</td></tr>`
+                    `<tr><td>${r.work_date}</td><td>${fmtTime(r.check_in)}</td><td>${r.check_out ? fmtTime(r.check_out) : (isOpen(r) ? '<span class="working">근무중</span>' : '<span class="warn">미처리</span>')}</td><td>${r.check_out ? fmtDur(r.check_in, r.check_out) : '-'}</td></tr>`
                 ).join('');
             } catch (e) { alert('조회 오류: ' + e.message); }
         }
@@ -659,9 +690,11 @@
             const code = attCode();
             if (!code) return;
             try {
+                const open = await api(`attendance?select=id&user_code=eq.${encodeURIComponent(code)}&check_out=is.null&check_in=gte.${openSince()}&limit=1`);
+                if (open.length) { alert('이미 출근 상태입니다.'); return loadMyAttendance(); }
                 await api('attendance', 'POST', { user_code: code, work_date: getTodayStr() });
             } catch (e) {
-                return alert(e.message.includes('23505') ? '이미 오늘 출근 처리되었습니다.' : '출근 오류: ' + e.message);
+                return alert(e.message.includes('23505') ? '하루 여러 번 출근하려면 DB 설정(setup_v8.sql)을 먼저 실행해주세요.' : '출근 오류: ' + e.message);
             }
             loadMyAttendance();
         }
@@ -670,9 +703,8 @@
             const code = attCode();
             if (!code) return;
             try {
-                // 자정을 넘겨 일한 경우도 처리되도록, 날짜와 무관하게 가장 최근 미퇴근 기록을 찾음
-                const open = await api(`attendance?select=id&user_code=eq.${encodeURIComponent(code)}&check_out=is.null&order=work_date.desc&limit=1`);
-                if (!open.length) return alert('퇴근 처리할 출근 기록이 없습니다.');
+                const open = await api(`attendance?select=id&user_code=eq.${encodeURIComponent(code)}&check_out=is.null&check_in=gte.${openSince()}&order=check_in.desc&limit=1`);
+                if (!open.length) { alert('퇴근 처리할 출근 기록이 없습니다.'); return loadMyAttendance(); }
                 await api(`attendance?id=eq.${open[0].id}`, 'PATCH', { check_out: new Date().toISOString() });
             } catch (e) { return alert('퇴근 오류: ' + e.message); }
             loadMyAttendance();
@@ -705,7 +737,7 @@
                     : (r.work_date === today ? '<span class="working">근무중</span>' : '<span class="warn">퇴근 미처리</span>');
                 return `<tr>
                     <td>${r.work_date}</td>
-                    <td style="font-weight:600">${escapeHTML(r.user_code)}</td>
+                    <td style="font-weight:600">${escapeHTML(r.user_code)}${nickOf(r.user_code)}</td>
                     <td>${fmtTime(r.check_in)}</td>
                     <td>${fmtTime(r.check_out)}</td>
                     <td>${r.check_out ? fmtDur(r.check_in, r.check_out) : '-'}</td>
@@ -767,7 +799,9 @@
             BAD_CODE: '고유번호는 숫자만 입력해주세요.',
             EXISTS: '이미 등록된 고유번호입니다.',
             FORBIDDEN: '관리자만 사용할 수 있는 기능입니다.',
-            SELF: '본인 계정에는 사용할 수 없는 작업입니다.'
+            SELF: '본인 계정에는 사용할 수 없는 작업입니다.',
+            BAD_NICK: '닉네임은 2~12자로 입력해주세요.',
+            NICK_EXISTS: '이미 사용 중인 닉네임입니다.'
         };
         function authMsg(e) {
             const k = Object.keys(AUTH_ERR).find(k => e.message.includes(k));
@@ -789,6 +823,7 @@
             $('lt-login').classList.toggle('active', mode === 'login');
             $('lt-register').classList.toggle('active', mode === 'register');
             $('lg-btn').innerText = mode === 'login' ? '로그인' : '계정 신청';
+            $('lg-nick-wrap').classList.toggle('hidden', mode === 'login');
             $('lg-pw').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
             $('lg-msg').innerText = '';
             $('lg-help').innerHTML = mode === 'login'
@@ -805,10 +840,13 @@
             msg.innerText = '';
             if (!/^\d+$/.test(code)) return msg.innerText = '고유번호는 숫자만 입력해주세요.';
             if (pw.length < 4) return msg.innerText = '비밀번호는 4자 이상 입력해주세요.';
+            const nick = $('lg-nick').value.trim();
+            if (loginMode === 'register' && (nick.length < 2 || nick.length > 12)) return msg.innerText = '닉네임은 2~12자로 입력해주세요.';
             $('lg-btn').disabled = true;
             try {
                 if (loginMode === 'register') {
-                    await rpc('staff_register', { p_code: code, p_pw: pw });
+                    await rpc('staff_register', { p_code: code, p_pw: pw, p_nick: nick });
+                    $('lg-nick').value = '';
                     setLoginMode('login');
                     msg.style.color = '#34d399';
                     msg.innerText = '신청 완료! 관리자 승인 후 로그인할 수 있습니다.';
@@ -836,7 +874,7 @@
             me = r;
             $('login-overlay').classList.add('hidden');
             $('app-card').classList.remove('hidden');
-            $('who').innerText = r.user_code + (r.role === 'admin' ? ' (관리자)' : '');
+            setWho();
             $('tabbtn-admin').classList.toggle('hidden', r.role !== 'admin');
             $('att-user-input').value = r.user_code;   // 출퇴근은 본인 번호로만
             $('att-user-input').readOnly = true;
@@ -844,6 +882,7 @@
             loadMaxedUsers();
             loadMyAttendance();
             if (r.role === 'admin') loadAccounts(true);
+            if (!r.nickname) askNickname();
         }
 
         async function logout() {
@@ -855,6 +894,7 @@
         function showTab(name) {
             if (!me || (name === 'admin' && me.role !== 'admin')) return;
             _showTab(name);
+            if (name === 'ranking') loadRanking();
             if (name === 'admin') {
                 const t = getTodayStr();
                 if (!$('adm-from').value) $('adm-from').value = t;
@@ -896,27 +936,30 @@
                     btns = `<button class="btn-sell" onclick="accAct(${i},'approve')">승인</button>
                             <button class="btn-undo" onclick="accAct(${i},'delete')">거절</button>`;
                 } else if (self) {
-                    btns = `<button class="btn-sell" onclick="accAct(${i},'reset_pw')">비밀번호 변경</button>`;
+                    btns = `<button class="btn-sell" onclick="accAct(${i},'reset_pw')">비밀번호 변경</button>
+                            <button class="btn-sell" onclick="accAct(${i},'set_nick')">닉네임 변경</button>`;
                 } else {
-                    btns = `<button class="btn-sell" onclick="accAct(${i},'set_role')">${r.role === 'admin' ? '직원으로 변경' : '관리자로 변경'}</button>
+                    btns = `<button class="btn-sell" onclick="accAct(${i},'set_role')">${r.role === 'admin' ? '팩션원으로 변경' : '관리자로 변경'}</button>
                             <button class="btn-sell" onclick="accAct(${i},'reset_pw')">비밀번호 초기화</button>
+                            <button class="btn-sell" onclick="accAct(${i},'set_nick')">닉네임 변경</button>
                             <button class="btn-undo" onclick="accAct(${i},'unapprove')">승인 해제</button>
                             <button class="btn-undo" onclick="accAct(${i},'delete')">삭제</button>`;
                 }
                 return `<tr${!r.approved ? ' style="background:rgba(251,191,36,.06)"' : ''}>
                     <td style="font-weight:600">${escapeHTML(r.user_code)}${self ? ' <span class="chip">나</span>' : ''}</td>
-                    <td>${r.role === 'admin' ? '관리자' : '직원'}</td>
+                    <td>${r.nickname ? escapeHTML(r.nickname) : '<span class="warn">미설정</span>'}</td>
+                    <td>${r.role === 'admin' ? '관리자' : '팩션원'}</td>
                     <td>${status}</td>
                     <td><div class="action-group">${btns}</div></td>
                 </tr>`;
-            }).join('') : '<tr><td colspan="4" class="maxed-empty">등록된 계정이 없습니다.</td></tr>';
+            }).join('') : '<tr><td colspan="5" class="maxed-empty">등록된 계정이 없습니다.</td></tr>';
         }
 
         async function accAct(i, action) {
             const r = accRows[i];
             if (!r) return;
             const name = r.user_code;
-            let pw = null, role = null;
+            let pw = null, role = null, nick = null;
             if (action === 'delete' && !confirm(`${name} 계정을 삭제할까요?\n(출퇴근 기록은 유지됩니다)`)) return;
             if (action === 'unapprove' && !confirm(`${name} 계정의 승인을 해제할까요?\n로그인이 차단됩니다.`)) return;
             if (action === 'set_role') {
@@ -926,16 +969,75 @@
                     : `${name}의 관리자 권한을 해제할까요?`;
                 if (!confirm(m)) return;
             }
+            if (action === 'set_nick') {
+                nick = prompt(`${name} 계정의 닉네임 (2~12자)`, r.nickname || '');
+                if (nick === null) return;
+            }
             if (action === 'reset_pw') {
                 pw = prompt(`${name} 계정의 새 비밀번호를 입력하세요 (4자 이상)`);
                 if (pw === null) return;
                 if (pw.length < 4) return alert('비밀번호는 4자 이상이어야 합니다.');
             }
             try {
-                await rpc('staff_admin_action', { p_code: me.user_code, p_token: me.token, p_target: name, p_action: action, p_role: role, p_pw: pw });
-                if (action === 'reset_pw') alert('비밀번호가 변경되었습니다.' + (name === me.user_code ? '' : ' 해당 직원에게 새 비밀번호를 전달하세요.'));
+                await rpc('staff_admin_action', { p_code: me.user_code, p_token: me.token, p_target: name, p_action: action, p_role: role, p_pw: pw, p_nick: nick });
+                if (action === 'reset_pw') alert('비밀번호가 변경되었습니다.' + (name === me.user_code ? '' : ' 해당 팩션원에게 새 비밀번호를 전달하세요.'));
             } catch (e) { alert('처리 오류: ' + authMsg(e)); }
             loadAccounts();
+        }
+
+        // ===================== 닉네임 / 순위 =====================
+        function setWho() {
+            $('who').innerText = (me.nickname ? `${me.nickname} (${me.user_code})` : me.user_code) + (me.role === 'admin' ? ' · 관리자' : '');
+        }
+        async function askNickname() {
+            while (me && !me.nickname) {
+                const n = prompt('사용할 닉네임을 입력하세요 (2~12자)');
+                if (n === null) return;
+                try {
+                    await rpc('staff_set_nickname', { p_code: me.user_code, p_token: me.token, p_nick: n });
+                    me.nickname = n.trim();
+                    setWho();
+                } catch (e) { alert(authMsg(e)); }
+            }
+        }
+        function nickOf(code) {
+            const a = accRows.find(x => x.user_code === code);
+            return a && a.nickname ? ` <span style="color:#94a3b8;font-weight:400">${escapeHTML(a.nickname)}</span>` : '';
+        }
+
+        let rkPeriod = 'today';
+        const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        function rankRange(p) {
+            const now = new Date();
+            let from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            let to = new Date(from);
+            if (p === 'week') { from.setDate(from.getDate() - (from.getDay() + 6) % 7); to = new Date(from); to.setDate(to.getDate() + 6); }
+            if (p === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); to = new Date(now.getFullYear(), now.getMonth() + 1, 0); }
+            return [ymd(from), ymd(to)];
+        }
+        async function loadRanking(p) {
+            if (p) rkPeriod = p;
+            ['today', 'week', 'month'].forEach(k => $('rk-' + k).classList.toggle('active', k === rkPeriod));
+            const [from, to] = rankRange(rkPeriod);
+            $('rk-range').innerText = from === to ? from : `${from} ~ ${to}`;
+            try {
+                const rows = await rpc('attendance_ranking', { p_code: me.user_code, p_token: me.token, p_from: from, p_to: to }) || [];
+                const medal = ['🥇', '🥈', '🥉'];
+                let rank = 0, prev = null;
+                $('rk-tbody').innerHTML = rows.length ? rows.map((r, i) => {
+                    const sec = Number(r.total_seconds);
+                    if (sec !== prev) { rank = i + 1; prev = sec; }
+                    const m = Math.floor(sec / 60);
+                    const mine = me.nickname && r.nickname === me.nickname;
+                    return `<tr${mine ? ' style="background:rgba(56,189,248,.08)"' : ''}>
+                        <td style="font-weight:700">${sec > 0 ? (rank <= 3 ? medal[rank - 1] : rank) : '-'}</td>
+                        <td style="font-weight:600">${escapeHTML(r.nickname)}${mine ? ' <span class="chip">나</span>' : ''}</td>
+                        <td>${sec > 0 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : '-'}</td>
+                        <td>${r.days}일</td>
+                        <td>${r.working ? '<span class="working">근무중</span>' : '-'}</td>
+                    </tr>`;
+                }).join('') : '<tr><td colspan="5" class="maxed-empty">표시할 팩션원이 없습니다.</td></tr>';
+            } catch (e) { alert('순위 조회 오류: ' + authMsg(e)); }
         }
     </script>
 </body>
