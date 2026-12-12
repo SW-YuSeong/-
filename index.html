@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>무명트라넷</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -244,7 +245,62 @@
         
         .hidden { display: none; }
         .footer-note { text-align: center; margin-top: 24px; font-size: 12px; color: #475569; }
-    </style>
+
+        /* ===== v9 디자인 시스템 ===== */
+        :root{--bg:#0b0f17;--panel:#121826;--panel2:#171f30;--line:#232c40;--text:#e8edf6;--muted:#8a96ad;--accent:#5ab0ff;--accent2:#7c8cff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
+        body{font-family:'Pretendard','Malgun Gothic',-apple-system,sans-serif;background:radial-gradient(1100px 560px at 50% -8%,#1b2646 0%,var(--bg) 62%) fixed;align-items:flex-start;padding:28px 16px;color:var(--text)}
+        .card,.login-card{background:linear-gradient(180deg,#131a2a 0%,#0f1522 100%);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+        .card{max-width:980px;padding:28px;margin:0 auto}
+        #login-overlay{background:radial-gradient(1000px 520px at 50% -8%,#1b2646 0%,var(--bg) 62%)}
+        .header{margin-bottom:22px}
+        .logo-text{font-size:26px;letter-spacing:1px;background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .subtitle{color:var(--muted);font-size:14px;font-weight:500}
+        .tab-nav{overflow-x:auto;scrollbar-width:none;gap:4px;background:var(--panel2);padding:5px;border-radius:13px;border:1px solid var(--line);margin-bottom:22px}
+        .tab-nav::-webkit-scrollbar{display:none}
+        .tab-btn{border:none;border-radius:9px;margin:0;padding:9px 16px;white-space:nowrap;color:var(--muted);transition:all .15s}
+        .tab-btn:hover{color:var(--text)}
+        .tab-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#07101f}
+        input[type="text"],input[type="password"],input[type="date"],textarea{background:#0f1522;border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;transition:border-color .15s,box-shadow .15s}
+        textarea{width:100%;min-height:130px;resize:vertical;padding:12px 14px;font-size:14px;outline:none;margin-bottom:12px;line-height:1.6}
+        input:focus,textarea:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(90,176,255,.15)}
+        .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#07101f;border-radius:10px;transition:transform .12s,box-shadow .12s}
+        .btn-primary:hover{opacity:1;box-shadow:0 6px 18px rgba(90,176,255,.3);transform:translateY(-1px)}
+        .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;font-family:inherit}
+        .btn-ghost:hover{color:var(--text);border-color:var(--muted)}
+        .btn-sell,.btn-undo,.btn-sell-all{border-radius:8px;font-family:inherit}
+        table{border-collapse:separate;border-spacing:0}
+        th{background:transparent;color:var(--muted);font-size:12px;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+        td{border-bottom:1px solid #1a2236}
+        tbody tr{transition:background .12s}
+        tbody tr:hover{background:rgba(255,255,255,.025)}
+        .maxed-list,.att-today{background:var(--panel);border-color:var(--line)}
+        .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+        .stat{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+        .stat span{font-size:12px;color:var(--muted)}
+        .stat b{display:block;font-size:28px;margin-top:4px;font-variant-numeric:tabular-nums}
+        .notice{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+        .modal-bg{position:fixed;inset:0;background:rgba(5,8,14,.72);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;animation:fadein .15s}
+        .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:420px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pop .18s}
+        .modal h3{font-size:17px;margin-bottom:8px}
+        .modal p{color:var(--muted);font-size:14px;white-space:pre-line;line-height:1.6;margin-bottom:14px}
+        .modal input[type="text"],.modal input[type="password"]{width:100%;flex:none;padding:12px 14px;margin-bottom:12px;font-size:14px;outline:none}
+        .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+        #toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+        .toast{background:#1a2234;border:1px solid var(--line);border-left:3px solid var(--ok);color:var(--text);padding:12px 18px;border-radius:12px;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:pop .2s;white-space:pre-line;max-width:90vw}
+        .toast.error{border-left-color:var(--bad)}
+        .skel td{padding:14px 8px}
+        .skel i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#1a2236 25%,#243049 50%,#1a2236 75%);background-size:200% 100%;animation:shimmer 1.2s infinite}
+        @keyframes shimmer{to{background-position:-200% 0}}
+        @keyframes fadein{from{opacity:0}}
+        @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+        @media (max-width:640px){
+            body{padding:12px 8px}
+            .card{padding:18px 14px;border-radius:16px}
+            table{display:block;overflow-x:auto}
+            .search-group{flex-wrap:wrap}
+            .filter-row input[type="text"]{width:100%}
+        }
+        </style>
 </head>
 <body>
     <div id="login-overlay">
@@ -281,8 +337,9 @@
             <button id="tabbtn-sales" class="tab-btn active" onclick="showTab('sales')">판매 한도</button>
             <button id="tabbtn-attendance" class="tab-btn" onclick="showTab('attendance')">출퇴근</button>
             <button id="tabbtn-ranking" class="tab-btn" onclick="showTab('ranking')">순위</button>
+            <button id="tabbtn-notice" class="tab-btn" onclick="showTab('notice')">공지</button>
             <button id="tabbtn-admin" class="tab-btn hidden" onclick="showTab('admin')">관리자</button>
-            <span id="who" style="margin-left:auto;align-self:center;font-size:13px;color:#94a3b8"></span>
+            <button id="who" class="tab-btn" style="margin-left:auto" onclick="openProfile()" title="내 정보 / 비밀번호 변경"></button>
             <button class="tab-btn" onclick="logout()" style="padding:10px 12px;font-weight:600">로그아웃</button>
         </div>
 
@@ -359,6 +416,15 @@
             </table>
         </div>
 
+        <!-- 공지 -->
+        <div id="tab-notice" class="hidden">
+            <div class="filter-row">
+                <span style="flex:1;font-weight:700;color:var(--text);font-size:16px">공지사항</span>
+                <button id="nt-new" class="btn-primary hidden" onclick="editNotice()">공지 작성</button>
+            </div>
+            <div id="nt-list"></div>
+        </div>
+
         <!-- 관리자 -->
         <div id="tab-admin" class="hidden">
             <div class="tab-nav" style="margin-bottom:18px">
@@ -366,6 +432,7 @@
                 <button id="sub-acc" class="tab-btn" onclick="admSub('acc')">계정 관리<span id="pending-badge" class="hidden" style="background:#ef4444;color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;margin-left:6px"></span></button>
             </div>
             <div id="admin-panel">
+                <div id="adm-stats" class="stats"></div>
                 <div class="filter-row">
                     <input type="date" id="adm-from"><span>~</span><input type="date" id="adm-to">
                     <input type="text" id="adm-user" placeholder="유저번호 (선택)">
@@ -626,7 +693,7 @@
         let adminRows = [];
 
         function _showTab(name) {
-            ['sales', 'attendance', 'ranking', 'admin'].forEach(t => {
+            ['sales', 'attendance', 'ranking', 'notice', 'admin'].forEach(t => {
                 document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
                 document.getElementById('tabbtn-' + t).classList.toggle('active', t === name);
             });
@@ -719,6 +786,7 @@
             let q = `attendance?select=*&work_date=gte.${from}&work_date=lte.${to}&order=work_date.desc,check_in.asc`;
             if (user) q += `&user_code=eq.${encodeURIComponent(user)}`;
             try {
+                $('adm-tbody').innerHTML = skel(7);
                 adminRows = await api(q);
                 renderAdmin();
             } catch (e) { alert('관리자 조회 오류: ' + e.message); }
@@ -753,7 +821,7 @@
         async function adminSetOut(id) {
             const r = adminRows.find(x => x.id === id);
             if (!r) return;
-            const v = prompt('퇴근 시각을 HH:MM 형식으로 입력하세요 (비워두면 현재 시각)', '');
+            const v = await promptBox('퇴근 시각을 HH:MM 형식으로 입력하세요 (비워두면 현재 시각)', '');
             if (v === null) return;
             let out = new Date();
             if (v.trim()) {
@@ -768,7 +836,7 @@
         }
 
         async function adminDelete(id) {
-            if (!confirm('이 출퇴근 기록을 삭제할까요?')) return;
+            if (!await confirmBox('이 출퇴근 기록을 삭제할까요?')) return;
             try { await api(`attendance?id=eq.${id}`, 'DELETE'); }
             catch (e) { alert('삭제 오류: ' + e.message); }
             loadAdminAttendance();
@@ -801,7 +869,9 @@
             FORBIDDEN: '관리자만 사용할 수 있는 기능입니다.',
             SELF: '본인 계정에는 사용할 수 없는 작업입니다.',
             BAD_NICK: '닉네임은 2~12자로 입력해주세요.',
-            NICK_EXISTS: '이미 사용 중인 닉네임입니다.'
+            NICK_EXISTS: '이미 사용 중인 닉네임입니다.',
+            LOCKED: '비밀번호를 5회 틀려 10분간 로그인이 제한됩니다.',
+            BAD_TITLE: '제목을 입력해주세요.'
         };
         function authMsg(e) {
             const k = Object.keys(AUTH_ERR).find(k => e.message.includes(k));
@@ -852,6 +922,7 @@
                     msg.innerText = '신청 완료! 관리자 승인 후 로그인할 수 있습니다.';
                 } else {
                     const r = await rpc('staff_login', { p_code: code, p_pw: pw });
+                    if (r.error) throw new Error(r.error);
                     localStorage.setItem(SESSION_KEY, JSON.stringify({ code: r.user_code, token: r.token }));
                     $('lg-pw').value = '';
                     enterApp(r);
@@ -878,7 +949,8 @@
             $('tabbtn-admin').classList.toggle('hidden', r.role !== 'admin');
             $('att-user-input').value = r.user_code;   // 출퇴근은 본인 번호로만
             $('att-user-input').readOnly = true;
-            _showTab('sales');
+            const saved = localStorage.getItem('mumyeong_tab') || 'sales';
+            showTab(['sales', 'attendance', 'ranking', 'notice'].includes(saved) || (saved === 'admin' && r.role === 'admin') ? saved : 'sales');
             loadMaxedUsers();
             loadMyAttendance();
             if (r.role === 'admin') loadAccounts(true);
@@ -893,8 +965,11 @@
 
         function showTab(name) {
             if (!me || (name === 'admin' && me.role !== 'admin')) return;
+            localStorage.setItem('mumyeong_tab', name);
             _showTab(name);
             if (name === 'ranking') loadRanking();
+            if (name === 'notice') loadNotices();
+            if (name === 'admin') loadAccounts(true).then(loadDashboard);
             if (name === 'admin') {
                 const t = getTodayStr();
                 if (!$('adm-from').value) $('adm-from').value = t;
@@ -916,6 +991,7 @@
 
         async function loadAccounts(quiet = false) {
             try {
+                if (!quiet) $('acc-tbody').innerHTML = skel(5);
                 accRows = await rpc('staff_list', { p_code: me.user_code, p_token: me.token }) || [];
                 renderAccounts();
             } catch (e) { if (!quiet) alert('계정 조회 오류: ' + authMsg(e)); }
@@ -960,21 +1036,21 @@
             if (!r) return;
             const name = r.user_code;
             let pw = null, role = null, nick = null;
-            if (action === 'delete' && !confirm(`${name} 계정을 삭제할까요?\n(출퇴근 기록은 유지됩니다)`)) return;
-            if (action === 'unapprove' && !confirm(`${name} 계정의 승인을 해제할까요?\n로그인이 차단됩니다.`)) return;
+            if (action === 'delete' && !await confirmBox(`${name} 계정을 삭제할까요?\n(출퇴근 기록은 유지됩니다)`)) return;
+            if (action === 'unapprove' && !await confirmBox(`${name} 계정의 승인을 해제할까요?\n로그인이 차단됩니다.`)) return;
             if (action === 'set_role') {
                 role = r.role === 'admin' ? 'staff' : 'admin';
                 const m = role === 'admin'
                     ? `${name}에게 관리자 권한을 부여할까요?\n계정 승인/삭제와 전체 출퇴근 기록 조회가 가능해집니다.`
                     : `${name}의 관리자 권한을 해제할까요?`;
-                if (!confirm(m)) return;
+                if (!await confirmBox(m)) return;
             }
             if (action === 'set_nick') {
-                nick = prompt(`${name} 계정의 닉네임 (2~12자)`, r.nickname || '');
+                nick = await promptBox(`${name} 계정의 닉네임 (2~12자)`, r.nickname || '');
                 if (nick === null) return;
             }
             if (action === 'reset_pw') {
-                pw = prompt(`${name} 계정의 새 비밀번호를 입력하세요 (4자 이상)`);
+                pw = await promptBox(`${name} 계정의 새 비밀번호를 입력하세요 (4자 이상)`);
                 if (pw === null) return;
                 if (pw.length < 4) return alert('비밀번호는 4자 이상이어야 합니다.');
             }
@@ -991,7 +1067,7 @@
         }
         async function askNickname() {
             while (me && !me.nickname) {
-                const n = prompt('사용할 닉네임을 입력하세요 (2~12자)');
+                const n = await promptBox('사용할 닉네임을 입력하세요 (2~12자)');
                 if (n === null) return;
                 try {
                     await rpc('staff_set_nickname', { p_code: me.user_code, p_token: me.token, p_nick: n });
@@ -1020,6 +1096,7 @@
             ['today', 'week', 'month'].forEach(k => $('rk-' + k).classList.toggle('active', k === rkPeriod));
             const [from, to] = rankRange(rkPeriod);
             $('rk-range').innerText = from === to ? from : `${from} ~ ${to}`;
+            $('rk-tbody').innerHTML = skel(5);
             try {
                 const rows = await rpc('attendance_ranking', { p_code: me.user_code, p_token: me.token, p_from: from, p_to: to }) || [];
                 const medal = ['🥇', '🥈', '🥉'];
@@ -1038,6 +1115,117 @@
                     </tr>`;
                 }).join('') : '<tr><td colspan="5" class="maxed-empty">표시할 팩션원이 없습니다.</td></tr>';
             } catch (e) { alert('순위 조회 오류: ' + authMsg(e)); }
+        }
+
+        // ===================== v9: UI 컴포넌트 =====================
+        function showModal(html) {
+            const bg = document.createElement('div');
+            bg.className = 'modal-bg';
+            bg.innerHTML = `<div class="modal">${html}</div>`;
+            document.body.appendChild(bg);
+            return bg;
+        }
+        const rOf = e => e.target.dataset && e.target.dataset.r;
+        function confirmBox(msg) {
+            return new Promise(res => {
+                const bg = showModal(`<p style="color:var(--text);font-size:15px;margin-bottom:20px">${escapeHTML(msg)}</p><div class="modal-actions"><button class="btn-ghost" data-r="0">취소</button><button class="btn-primary" data-r="1" style="padding:10px 22px">확인</button></div>`);
+                bg.onclick = e => { const r = rOf(e); if (r !== undefined || e.target === bg) { bg.remove(); res(r === '1'); } };
+            });
+        }
+        function promptBox(msg, def = '') {
+            return new Promise(res => {
+                const bg = showModal(`<p style="color:var(--text);font-size:15px;margin-bottom:14px">${escapeHTML(msg)}</p><input type="text" id="pb-in" value="${escapeHTML(def)}"><div class="modal-actions"><button class="btn-ghost" data-r="0">취소</button><button class="btn-primary" data-r="1" style="padding:10px 22px">확인</button></div>`);
+                const inp = bg.querySelector('#pb-in');
+                inp.focus(); inp.select();
+                const done = v => { bg.remove(); res(v); };
+                inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); if (e.key === 'Escape') done(null); };
+                bg.onclick = e => { const r = rOf(e); if (r === '1') done(inp.value); else if (r === '0' || e.target === bg) done(null); };
+            });
+        }
+        function toast(msg, type) {
+            let box = document.getElementById('toasts');
+            if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+            const t = document.createElement('div');
+            t.className = 'toast' + (type === 'error' ? ' error' : '');
+            t.textContent = msg;
+            box.appendChild(t);
+            setTimeout(() => t.remove(), 3800);
+        }
+        window.alert = m => toast(String(m), /오류|않습니다|없습니다|이미|올바르지|실패|먼저/.test(m) ? 'error' : 'ok');
+        const skel = (cols, rows = 4) => Array.from({ length: rows }, () => `<tr class="skel">${'<td><i></i></td>'.repeat(cols)}</tr>`).join('');
+
+        // ===================== v9: 내 정보 / 비밀번호 변경 =====================
+        function openProfile() {
+            const bg = showModal(`<h3>내 정보</h3><p>${escapeHTML(me.nickname || '-')} · 고유번호 ${escapeHTML(me.user_code)}</p>
+                <label class="input-label">현재 비밀번호</label><input type="password" id="pf-old" autocomplete="current-password">
+                <label class="input-label">새 비밀번호 (4자 이상)</label><input type="password" id="pf-new" autocomplete="new-password">
+                <div class="modal-actions"><button class="btn-ghost" data-r="0">닫기</button><button class="btn-primary" data-r="1" style="padding:10px 18px">비밀번호 변경</button></div>`);
+            bg.onclick = async e => {
+                const r = rOf(e);
+                if (r === '0' || e.target === bg) return bg.remove();
+                if (r !== '1') return;
+                try {
+                    await rpc('staff_change_pw', { p_code: me.user_code, p_token: me.token, p_old: $('pf-old').value, p_new: $('pf-new').value });
+                    bg.remove();
+                    toast('비밀번호가 변경되었습니다.');
+                } catch (err) { toast(authMsg(err), 'error'); }
+            };
+        }
+
+        // ===================== v9: 관리자 대시보드 =====================
+        const nickName = c => { const a = accRows.find(x => x.user_code === c); return a && a.nickname ? a.nickname : c; };
+        async function loadDashboard() {
+            try {
+                const rows = await api(`attendance?select=*&work_date=eq.${getTodayStr()}`);
+                const open = rows.filter(isOpen);
+                const people = new Set(rows.map(r => r.user_code)).size;
+                const stale = (await api(`attendance?select=id&check_out=is.null&check_in=lt.${openSince()}`)).length;
+                const pending = accRows.filter(a => !a.approved).length;
+                const card = (l, v, c) => `<div class="stat"><span>${l}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`;
+                $('adm-stats').innerHTML = card('지금 근무중', open.length, 'var(--accent)') + card('오늘 출근 인원', people)
+                    + card('퇴근 미처리', stale, stale ? 'var(--warn)' : '') + card('승인 대기', pending, pending ? 'var(--warn)' : '')
+                    + (open.length ? `<div class="stat" style="grid-column:1/-1"><span>근무중 명단</span><div class="chip-row" style="margin:8px 0 0">${open.map(r => `<span class="chip">${escapeHTML(nickName(r.user_code))}</span>`).join('')}</div></div>` : '');
+            } catch (e) { console.error(e); }
+        }
+
+        // ===================== v9: 공지사항 =====================
+        let notices = [];
+        async function loadNotices() {
+            $('nt-new').classList.toggle('hidden', me.role !== 'admin');
+            try {
+                notices = await rpc('notice_list', { p_code: me.user_code, p_token: me.token }) || [];
+                $('nt-list').innerHTML = notices.length ? notices.map((n, i) => `<div class="notice">
+                    <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">
+                        <b style="font-size:16px">${escapeHTML(n.title)}</b>
+                        <span style="font-size:12px;color:var(--muted);white-space:nowrap">${ymd(new Date(n.created_at))}${n.author ? ' · ' + escapeHTML(n.author) : ''}</span>
+                    </div>
+                    <div style="white-space:pre-line;color:#cbd5e1;font-size:14px;line-height:1.7;margin-top:8px">${escapeHTML(n.body)}</div>
+                    ${me.role === 'admin' ? `<div class="action-group" style="justify-content:flex-start;margin-top:12px"><button class="btn-sell" onclick="editNotice(${i})">수정</button><button class="btn-undo" onclick="delNotice(${i})">삭제</button></div>` : ''}
+                </div>`).join('') : '<div class="maxed-empty" style="padding:30px 0">등록된 공지가 없습니다.</div>';
+            } catch (e) { toast('공지 조회 오류: ' + authMsg(e), 'error'); }
+        }
+        function editNotice(i) {
+            const n = i === undefined ? null : notices[i];
+            const bg = showModal(`<h3>${n ? '공지 수정' : '공지 작성'}</h3>
+                <label class="input-label">제목</label><input type="text" id="nt-in-title" maxlength="60" value="${n ? escapeHTML(n.title) : ''}">
+                <label class="input-label">내용</label><textarea id="nt-in-body">${n ? escapeHTML(n.body) : ''}</textarea>
+                <div class="modal-actions"><button class="btn-ghost" data-r="0">취소</button><button class="btn-primary" data-r="1" style="padding:10px 22px">저장</button></div>`);
+            bg.onclick = async e => {
+                const r = rOf(e);
+                if (r === '0') return bg.remove();     // 작성 중 보호: 배경 클릭으로는 닫지 않음
+                if (r !== '1') return;
+                try {
+                    await rpc('notice_save', { p_code: me.user_code, p_token: me.token, p_id: n ? n.id : null, p_title: $('nt-in-title').value, p_body: $('nt-in-body').value });
+                    bg.remove();
+                    toast('공지를 저장했습니다.');
+                    loadNotices();
+                } catch (err) { toast(authMsg(err), 'error'); }
+            };
+        }
+        async function delNotice(i) {
+            if (!await confirmBox('이 공지를 삭제할까요?')) return;
+            try { await rpc('notice_delete', { p_code: me.user_code, p_token: me.token, p_id: notices[i].id }); loadNotices(); }
+            catch (e) { toast(authMsg(e), 'error'); }
         }
     </script>
 </body>
